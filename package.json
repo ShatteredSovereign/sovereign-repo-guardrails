@@ -1,0 +1,76 @@
+{
+  "name": "sovereign-repo-guardrails",
+  "version": "0.1.0",
+  "description": "Small command-line checks that keep a repository honest: secret scan, dead exports, dependency audit, and code-smell ratchets.",
+  "license": "MIT",
+  "author": "Tyler Tolbert",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "sideEffects": false,
+  "keywords": [
+    "secrets",
+    "dead-code",
+    "npm-audit",
+    "ratchet",
+    "lint",
+    "ci",
+    "typescript"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "verify": "npm run typecheck && npm run lint && npm run test:coverage && npm run build && npm run guard",
+    "prepublishOnly": "npm run verify",
+    "guard": "node dist/bin.js secrets && node dist/bin.js dead-exports --entry src/index.ts --entry src/bin.ts --fail",
+    "prepare": "npm run build",
+    "smoke": "node scripts/smoke/run.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@types/node": "^18.19.0",
+    "@vitest/coverage-v8": "^3.2.7",
+    "eslint": "^9.0.0",
+    "eslint-plugin-jsdoc": "^50.0.0",
+    "typescript": "^5.4.0",
+    "typescript-eslint": "^8.0.0",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ShatteredSovereign/sovereign-repo-guardrails.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ShatteredSovereign/sovereign-repo-guardrails/issues"
+  },
+  "homepage": "https://github.com/ShatteredSovereign/sovereign-repo-guardrails#readme",
+  "bin": {
+    "sovereign-repo-guardrails": "./dist/bin.js"
+  },
+  "peerDependencies": {
+    "typescript": ">=5.0.0 <7"
+  },
+  "peerDependenciesMeta": {
+    "typescript": {
+      "optional": true
+    }
+  }
+}

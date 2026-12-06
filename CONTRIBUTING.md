@@ -1,0 +1,54 @@
+# Contributing
+
+## Setup
+
+```sh
+npm install
+npm run verify
+```
+
+`verify` runs typecheck, lint (zero warnings allowed), tests with a 100% coverage threshold, the build, and `guard` (the tool's own `secrets` and `dead-exports` checks run on this repository). All of them must pass before a change is merged. CI runs the same steps on Ubuntu, macOS and Windows, each with Node 18, 20 and 22. A test that depends on the operating system must say so and skip itself elsewhere, never be deleted.
+
+## Module layout
+
+| File | Responsibility |
+| --- | --- |
+| `src/index.ts` | The public entry point for library use. |
+| `src/bin.ts` | The executable: wires `run` to the process. No logic; excluded from coverage. |
+| `src/cli.ts` | Argument parsing, output formatting and exit codes. `run(argv, io, dependencies)` never touches the process directly. |
+| `src/files.ts` | File discovery: directory walk and `git ls-files`. |
+| `src/gitIndex.ts` | Staged files and their contents, read from git's index in bounded batches. |
+| `src/sourceDirs.ts` | Resolves and validates `--src` for `dead-exports` and `ratchet`. |
+| `src/typescript.ts` | Loads the optional TypeScript peer dependency, project copy first. |
+| `src/secrets/` | `patterns.ts` (the shapes), `read.ts` (text or binary, decoding), `scan.ts` (pure `scanText` plus file selection). |
+| `src/deadExports/` | `resolve.ts` (specifier to file), `facts.ts` (per-file exports and references), `analyze.ts` (cross-file classification). |
+| `src/audit/audit.ts` | Runs and interprets `npm audit --json`. The runner is injected. |
+| `src/ratchet/` | `measure.ts` (smell counts) and `baseline.ts` (read, write, compare). |
+
+## Standards
+
+- **Deep modules, thin edges.** Analysis is pure (`scanText`, `analyzeExports`, `measureText`, `parseAuditOutput`, `compareToBaseline`); file and process access sits at the edges.
+- **Strict types.** TypeScript `strict` plus extra flags (see `tsconfig.json`). No `any`, explicit return types, `import type` for types. Type assertions need a reason that is evident from the code around them.
+- **Documentation.** Every exported symbol has a TSDoc description (enforced by lint). Comments explain contracts and rationale, not history. No ticket IDs or dates in comments.
+- **No silent failures.** A file that is skipped is counted. An audit that cannot run exits 2, not 0. Every `catch` states why it is safe.
+- **Secrets stay out.** A finding must never contain matched text. Tests build secret-shaped strings at run time (`test/helpers/secrets.ts`), so no secret-shaped literal exists in the repository; the self-check enforces that.
+- **Complexity.** ESLint caps cyclomatic complexity at 12 and function length at 60 lines.
+- **Tests.** Every behaviour change comes with a test that fails on the old code. Cover each error path. Coverage stays at 100% for lines, functions, branches and statements. Assert on output, not on internal calls. Tests use real temporary directories and, where needed, real git repositories; the only injected collaborator is `npm audit`, because it needs a network.
+- **Mechanical changes** (moves, renames, refactors) must not change any test expectation. Keep them separate from behaviour changes.
+- **Formatting.** See `.editorconfig`: 2 spaces, LF, UTF-8, final newline.
+
+## Adding a secret pattern
+
+1. Add the shape to `PROVIDER_KEYS` in `src/secrets/patterns.ts` (or a new entry in `LINE_PATTERNS`).
+2. Add a builder to `test/helpers/secrets.ts` that assembles an example at run time, and a case to the table in `test/secrets.test.ts`.
+3. Note it in the README and `CHANGELOG.md`.
+
+## Adding a ratchet rule
+
+1. Add the rule to `RULES` and `emptyCounts` in `src/ratchet/measure.ts` and count it in `visit`.
+2. Add tests for what counts and what does not. Update the README table and `CHANGELOG.md`.
+3. Existing baselines will be rejected until `--update` is run, because a baseline must list every rule.
+
+## Test-runner versions
+
+`vite` is a direct development dependency pinned to `^6.4.0` on purpose: vitest 3 would otherwise pull in Vite 7, which needs Node 20.19 or later, and CI still runs the tests on Node 18. Do not raise it, or move to vitest 5 (Node 22.12 or later), without first deciding to drop Node 18 and 20 from the supported range.
