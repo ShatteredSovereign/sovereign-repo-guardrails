@@ -50,6 +50,10 @@ npm run verify
 2. Add tests for what counts and what does not. Update the README table and `CHANGELOG.md`.
 3. Existing baselines will be rejected until `--update` is run, because a baseline must list every rule.
 
+## Dependency updates
+
+Dependabot (`.github/dependabot.yml`) opens weekly pull requests for npm development dependencies, grouped into one, and for GitHub Actions. CI checks them like any other change; nothing merges automatically. It skips major versions of `typescript` (typescript-eslint has to support a TypeScript major first) and `@types/node` (the types follow Node 22, the oldest supported version). Those move by hand, in a pull request of their own.
+
 ## Test-runner versions
 
 vitest 5 takes `vite` as a peer dependency. It is listed as a direct development dependency at `^6.4.6`, the version this suite is tested with; moving to Vite 7 or 8 is a separate change to make and test on its own.
