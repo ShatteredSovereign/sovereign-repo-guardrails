@@ -20,7 +20,7 @@ npm install --save-dev github:ShatteredSovereign/sovereign-repo-guardrails
 npx sovereign-repo-guardrails help
 ```
 
-Requires Node 22.12 or newer (Node 18 and 20 are past upstream end-of-life). Working on the repository itself needs 22.13; see [CONTRIBUTING.md](CONTRIBUTING.md). ESM only. `dead-exports` and `ratchet` need the TypeScript compiler API, which TypeScript 5 and 6 provide and TypeScript 7 (the native compiler, now `latest` on npm) does not. Install a supported version in your project:
+Requires Node 22.12 or newer (Node 18 and 20 are past upstream end-of-life). Working on the repository itself needs 22.22.2 or newer (or 24.15+ on Node 24); see [CONTRIBUTING.md](CONTRIBUTING.md). ESM only. `dead-exports` and `ratchet` need the TypeScript compiler API, which TypeScript 5 and 6 provide and TypeScript 7 (the native compiler, now `latest` on npm) does not. Install a supported version in your project:
 
 ```sh
 npm install --save-dev typescript@6
