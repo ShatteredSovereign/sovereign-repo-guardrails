@@ -4,11 +4,21 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed
+
+- `bearer-token` matched only `Bearer` with a capital B, so `Authorization: bearer …` (common in curl examples) was missed. HTTP auth schemes are case-insensitive, and the scheme now matches in any letter case. A word that merely ends in "bearer" still does not count.
+
+### Added
+
+- ReDoS regression tests (`test/redos.test.ts`): every line pattern, and every provider key shape on its own, is run in a worker thread on hostile 50,000-character inputs (endless key characters, repeated prefixes, near-misses, blanks, invisible and full-width characters) and must finish each one in under 100 ms. Because the patterns run in a worker, a catastrophic pattern fails the test at a deadline instead of hanging the suite; a test proves the harness catches one. The dotenv assignment parser, the placeholder check and the test-file and dotenv name checks get the same inputs.
+- The known-evasions test also pins a single URL-encoded (`%2D`) or JSON-escaped (`\u002d`) character in a key prefix, and the README names both.
+- A weekly Dependabot configuration (`.github/dependabot.yml`) proposes npm and GitHub Actions updates as pull requests.
+
 ### Changed
 
 - **Node 18 and 20 are no longer supported.** `engines.node` is now `>=22.12.0` and CI runs Node 22 and 24 on Ubuntu, macOS and Windows. Node 18 and 20 are past upstream end-of-life, and the test runner now needs 22.12.
 - `dead-exports` no longer records an export with an empty name for invalid source such as `export function () {}`, where the TypeScript parser recovers with an empty identifier.
-- Development dependencies: vitest and `@vitest/coverage-v8` moved to 5.1.2 and `@types/node` to 22.x. `npm audit` on the full dependency tree now reports 0 vulnerabilities (it reported seven in the test runner before), and CI runs it in full instead of `--omit=dev`.
+- Development dependencies: vitest and `@vitest/coverage-v8` moved to 5.1.2 and `@types/node` to 22.x. `npm audit` on the full dependency tree now reports 0 vulnerabilities (it reported seven in the test runner before), and CI runs it in full instead of `--omit=dev`. The smoke test now types the consumer against `@types/node` 22.
 
 ## [0.1.0] - not yet released
 
@@ -33,16 +43,15 @@ The first version. It has not been published or tagged; the date is set when it 
 - More key shapes: every GitHub token type (`gho_`, `ghu_`, `ghs_`, `ghr_`, not only `ghp_`), GitLab, OpenAI service-account and admin keys, Stripe live keys, npm, Hugging Face, SendGrid, PyPI, DigitalOcean, Slack webhooks, `aws_secret_access_key` assignments and PGP private-key blocks.
 - The README lists what the secret scan folds and what it cannot catch; a test pins each known evasion so the list cannot drift.
 - `secrets` reports why files were skipped (`skippedByReason`: `symlink`, `not-a-file`, `too-large`, `binary`, `unreadable`) in the summary line and in `--json`.
-- CI runs on Ubuntu, macOS and Windows (each with Node 18, 20 and 22), not only Ubuntu.
+- CI runs on Ubuntu, macOS and Windows, not only Ubuntu (Node versions: see Unreleased).
 - `npm run smoke`: a fresh-install smoke test that drives the packed CLI against a sample repository that trips every rule.
 - `secrets`: scan git-tracked files (or every file with `--all`) for provider keys, bearer tokens, private-key headers and dotenv assignments. Findings never include the matched text. `guardrails:allow` suppresses a line.
 - `dead-exports`: report unused, tests-only and own-file-only exports using the TypeScript compiler API, with entry-point exemptions.
 - `audit`: run `npm audit --json` for every lockfile and summarise severity, directness and fix kind, with a `--fail-on` threshold.
 - `ratchet`: count empty catches, function-level `require`, long functions and dangerous calls against a committed baseline that can only tighten.
 - Library exports for every command, and an injectable `run(argv, io)` for the CLI.
-- TSDoc on every export, strict TypeScript configuration, ESLint with a TSDoc requirement, 100% coverage thresholds, a self-check step and CI on Node 18, 20 and 22.
+- TSDoc on every export, strict TypeScript configuration, ESLint with a TSDoc requirement, 100% coverage thresholds, a self-check step and CI.
 
 ### Changed
 
-- Development dependencies: vitest and `@vitest/coverage-v8` moved from 2.x to 3.2.7, which drops the vulnerable Vite 5 (one high-severity advisory). `vite` is listed as a development dependency pinned to 6.x, because Vite 7 needs Node 20.19 or later and the suite still runs on Node 18. Seven moderate or critical advisories remain in the test runner (`tinypool`, `test-exclude`'s `glob`/`minimatch`); they are fixed only in vitest 5, which needs Node 22.12 or later, so adopting it would end Node 18 and 20 test coverage. None reaches the published package, which has no runtime dependencies: CI runs `npm audit --omit=dev` and fails on any finding.
 - The README credits the projects this one overlaps with or learned from (see "Prior art and alternatives").

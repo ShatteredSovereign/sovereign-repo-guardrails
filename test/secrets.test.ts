@@ -62,6 +62,20 @@ describe("scanText: provider keys and tokens", () => {
     expect(scanText("a.txt", text)).toEqual([]);
   });
 
+  it.each([
+    ["lower case", "bearer"],
+    ["upper case", "BEARER"],
+    ["mixed case", "BeArEr"],
+  ])("flags a bearer token whatever the scheme's letter case (%s)", (_label, scheme) => {
+    expect(scanText("a.sh", `curl -H "Authorization: ${scheme} ${"a1B2".repeat(8)}"`)).toEqual([
+      { file: "a.sh", line: 1, kind: "bearer-token" },
+    ]);
+  });
+
+  it("does not read the end of a longer word as the bearer scheme", () => {
+    expect(scanText("a.txt", `cupbearer ${"a1B2".repeat(8)}`)).toEqual([]);
+  });
+
   it("skips lines that carry the allow marker", () => {
     expect(scanText("a.txt", `${fakeSecrets.githubToken()} // ${ALLOW_MARKER}`)).toEqual([]);
   });
@@ -119,6 +133,8 @@ describe("scanText: known evasions (documented in the README; this test fails if
     ["a string split by concatenation", `"${key.slice(0, 10)}" + "${key.slice(10)}"`],
     ["a key split over two lines", `${key.slice(0, 10)}\n${key.slice(10)}`],
     ["a key with a space in it", `${key.slice(0, 10)} ${key.slice(10)}`],
+    ["URL encoding of a character in the prefix", `sk%2Dant-${key.slice(7)}`],
+    ["a JSON or JavaScript escape for a character in the prefix", `sk\\u002dant-${key.slice(7)}`],
   ])("misses %s", (_label, text) => {
     expect(scanText("a.ts", text)).toEqual([]);
   });
