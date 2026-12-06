@@ -94,8 +94,11 @@ function collectDeclaredExports(ctx: Context, node: Node): void {
     for (const declaration of node.declarationList.declarations) {
       for (const id of boundNames(ctx, declaration.name)) addExport(ctx, id.text, id.text, id);
     }
-  } else if (isNamedDeclaration(ctx, node) && node.name) {
-    addExport(ctx, node.name.text, node.name.text, node.name);
+  } else if (isNamedDeclaration(ctx, node)) {
+    // For invalid source such as `export function () {}` the parser recovers with an empty
+    // identifier; an export with no name is not an export, so it is not recorded.
+    const id = node.name;
+    if (id?.text) addExport(ctx, id.text, id.text, id);
   }
 }
 

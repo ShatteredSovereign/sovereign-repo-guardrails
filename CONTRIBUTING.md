@@ -7,7 +7,7 @@ npm install
 npm run verify
 ```
 
-`verify` runs typecheck, lint (zero warnings allowed), tests with a 100% coverage threshold, the build, and `guard` (the tool's own `secrets` and `dead-exports` checks run on this repository). All of them must pass before a change is merged. CI runs the same steps on Ubuntu, macOS and Windows, each with Node 18, 20 and 22. A test that depends on the operating system must say so and skip itself elsewhere, never be deleted.
+`verify` runs typecheck, lint (zero warnings allowed), tests with a 100% coverage threshold, the build, and `guard` (the tool's own `secrets` and `dead-exports` checks run on this repository). All of them must pass before a change is merged. CI runs the same steps on Ubuntu, macOS and Windows, each with Node 22 and 24. A test that depends on the operating system must say so and skip itself elsewhere, never be deleted.
 
 ## Module layout
 
@@ -51,4 +51,4 @@ npm run verify
 
 ## Test-runner versions
 
-`vite` is a direct development dependency pinned to `^6.4.0` on purpose: vitest 3 would otherwise pull in Vite 7, which needs Node 20.19 or later, and CI still runs the tests on Node 18. Do not raise it, or move to vitest 5 (Node 22.12 or later), without first deciding to drop Node 18 and 20 from the supported range.
+vitest 5 takes `vite` as a peer dependency. It is listed as a direct development dependency at `^6.4.6`, the version this suite is tested with; moving to Vite 7 or 8 is a separate change to make and test on its own.

@@ -17,7 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        node-version: [18, 20, 22]
+        node-version: [22, 24]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,7 +31,7 @@ jobs:
       - run: npm run build
       - run: npm run guard
       - run: npm run smoke
-      # The installed package has no runtime dependencies; keep it that way
-      # without a known-vulnerable one. (Dev-only advisories are explained in the README.)
-      - run: npm audit --omit=dev --audit-level=low
+      # Audit the whole tree, development dependencies included, so a vulnerable
+      # test tool is noticed as well as a vulnerable runtime dependency.
+      - run: npm audit --audit-level=low
         if: matrix.os == 'ubuntu-latest' && matrix.node-version == 22

@@ -171,6 +171,16 @@ describe("export forms that are reported", () => {
     expect(analyse({ "src/a.ts": "const a = 1;\nfunction b() {}\nclass C {}\nexport declare const d: number;\n" }).map((i) => i.name)).toEqual(["d"]);
   });
 
+  it("skips an exported namespace and an import-equals declaration, but reports namespace members under their own names (a documented gap)", () => {
+    expect(analyse({ "src/a.ts": "export namespace N { export const x = 1; }\nexport import fs = require(\"fs\");\nexport const kept = 1;\n" }).map((i) => i.name)).toEqual(["x", "kept"]);
+  });
+
+  it("records nothing for a nameless export the parser recovers from (invalid syntax)", () => {
+    // `export function () {}` is a syntax error, but the parser still builds a declaration with no
+    // name. The scan must neither crash nor invent an export for it.
+    expect(analyse({ "src/a.ts": "export function () {}\nexport class {}\nexport const ok = 1;\n" }).map((i) => i.name)).toEqual(["ok"]);
+  });
+
   it("ignores an anonymous default class without a name binding gracefully", () => {
     expect(names(analyse({ "src/a.ts": "export default class {}\n" }))).toEqual(["default:unused"]);
   });

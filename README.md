@@ -20,7 +20,7 @@ npm install --save-dev github:ShatteredSovereign/sovereign-repo-guardrails
 npx sovereign-repo-guardrails help
 ```
 
-Requires Node 18 or newer. ESM only. `dead-exports` and `ratchet` need the TypeScript compiler API, which TypeScript 5 and 6 provide and TypeScript 7 (the native compiler, now `latest` on npm) does not. Install a supported version in your project:
+Requires Node 22.12 or newer (Node 18 and 20 are past upstream end-of-life, and the test tooling needs 22.12). ESM only. `dead-exports` and `ratchet` need the TypeScript compiler API, which TypeScript 5 and 6 provide and TypeScript 7 (the native compiler, now `latest` on npm) does not. Install a supported version in your project:
 
 ```sh
 npm install --save-dev typescript@6
@@ -169,9 +169,8 @@ npm install
 npm run verify   # typecheck, lint, tests with 100% coverage, build, self-check
 ```
 
-CI runs the same steps on Ubuntu, macOS and Windows, each with Node 18, 20 and 22, and checks that the published package has no vulnerable runtime dependency (`npm audit --omit=dev`). See [CONTRIBUTING.md](CONTRIBUTING.md).
+CI runs the same steps on Ubuntu, macOS and Windows, each with Node 22 and 24, and fails on any `npm audit` finding in the full dependency tree. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-`npm audit` on a full checkout still reports advisories in the development-only test runner (vitest's `tinypool`, and `glob` and `minimatch` under the coverage tool). The fixes need vitest 5, which requires Node 22.12 or later; adopting it would stop this project being tested on Node 18 and 20, which it still supports, so it waits until that support is dropped. None of them reaches the installed package, which has no runtime dependencies.
 
 ### Fresh-install smoke test
 
