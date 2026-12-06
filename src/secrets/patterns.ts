@@ -16,7 +16,7 @@ interface SecretPattern {
 }
 
 /** Key shapes with a fixed prefix, each preceded by a non-alphanumeric character so a longer word never matches. */
-const PROVIDER_KEYS = [
+export const PROVIDER_KEY_SHAPES: readonly string[] = [
   "sk-ant-[A-Za-z0-9_-]{24,}", // Anthropic
   "sk-proj-[A-Za-z0-9_-]{24,}", // OpenAI project keys
   "sk-(?:svcacct|admin)-[A-Za-z0-9_-]{24,}", // OpenAI service-account and admin keys
@@ -35,14 +35,18 @@ const PROVIDER_KEYS = [
   "pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,}", // PyPI upload token
   "dop_v1_[a-f0-9]{64}", // DigitalOcean
   "hooks\\.slack\\.com/services/T[A-Z0-9]{8,}/B[A-Z0-9]{8,}/[A-Za-z0-9]{20,}", // Slack incoming webhook
-].join("|");
+];
+
+/** One alternation of every provider shape. */
+const PROVIDER_KEYS = PROVIDER_KEY_SHAPES.join("|");
 
 /** Patterns applied to every scanned line. */
 export const LINE_PATTERNS: readonly SecretPattern[] = [
   { kind: "provider-key", pattern: new RegExp(`(?<![A-Za-z0-9])(?:${PROVIDER_KEYS})`, "g") },
   // The secret half of an AWS key pair has no prefix, so it is recognised by its name and 40-character value.
   { kind: "provider-key", pattern: /aws_?secret_?(?:access_?)?key["']?[ \t]*[:=][ \t]*["']?[A-Za-z0-9/+=]{40}(?![A-Za-z0-9/+=])/gi },
-  { kind: "bearer-token", pattern: /Bearer\s+[A-Za-z0-9\-._~+/]{20,}={0,2}/g },
+  // HTTP auth schemes are case-insensitive (RFC 9110), and `bearer …` is common in curl examples.
+  { kind: "bearer-token", pattern: /(?<![A-Za-z0-9])bearer\s+[A-Za-z0-9\-._~+/]{20,}={0,2}/gi },
   {
     kind: "private-key",
     pattern: /-----BEGIN (?:(?:RSA |OPENSSH |EC |DSA |ENCRYPTED )?PRIVATE KEY|PGP PRIVATE KEY BLOCK)-----/g,

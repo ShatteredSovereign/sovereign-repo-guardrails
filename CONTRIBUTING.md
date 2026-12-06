@@ -39,9 +39,10 @@ npm run verify
 
 ## Adding a secret pattern
 
-1. Add the shape to `PROVIDER_KEYS` in `src/secrets/patterns.ts` (or a new entry in `LINE_PATTERNS`).
-2. Add a builder to `test/helpers/secrets.ts` that assembles an example at run time, and a case to the table in `test/secrets.test.ts`.
-3. Note it in the README and `CHANGELOG.md`.
+1. Add the shape to `PROVIDER_KEY_SHAPES` in `src/secrets/patterns.ts` (or a new entry in `LINE_PATTERNS`).
+2. Add a hostile 50,000-character case in `test/redos.test.ts` that fails if the new pattern backtracks (the existing shared inputs already cover most shapes; check that the new prefix is represented).
+3. Add a builder to `test/helpers/secrets.ts` that assembles an example at run time, and a case to the table in `test/secrets.test.ts`.
+4. Note it in the README and `CHANGELOG.md`.
 
 ## Adding a ratchet rule
 
