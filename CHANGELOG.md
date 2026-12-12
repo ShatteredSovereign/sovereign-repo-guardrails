@@ -4,6 +4,35 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed
+
+- **Members of an exported namespace are no longer reported as exports of the file (changes results).** `export namespace NS { export interface Props {} }` and `export declare namespace NS { … }` made `Props` look like a top-level export named `Props`, which nothing imports by that name, so every namespace member was reported (`own-file-only` in 0.2.0, `unused` once 0.2.1 resolved scopes, and `unused` fails `--fail`). Only a declaration at the top level of a file is an export now; the namespace is still used through `NS.Props`. Found by running the tool on zod, where 31 members were wrongly reported.
+- **`import("./x").then(callback)` no longer reads an export called `then` (changes results).** A member read straight off the promise is a Promise member. `.then((m) => m.a)` credits `a`, `.then(({ a }) => …)` credits `a`, and a callback that is passed by name, returns a function, is a rest parameter or an array pattern credits everything; `.catch` and `.finally` credit everything. Before, every export of a module loaded like this (the usual `lazy: () => import("./route").then(convert)` route pattern) was reported `unused`, and `--fail` failed the build. Found by running the tool on bulletproof-react.
+
+## [0.2.1] - not yet released
+
+Not published or tagged; the date is set when it is. `dead-exports` now resolves names through lexical scopes, so it no longer over-credits exports. **It changes results on existing code, always toward more findings**: names that were wrongly counted as used are now reported. Nothing else changes: no new option, no change to the library's exports, the CLI, `--json` or exit codes.
+
+### Fixed
+
+- **A namespace that is destructured no longer uses the whole module (changes results).** `const { a, b } = ns`, `const { a } = require("./x")` through a bound name (`const _imp_x = require("./x"); const { a } = _imp_x`), `({ a } = ns)` and a nested pattern (`const { a: { deep } } = ns`) credit only the exports they name. A rest element or a computed key still credits everything. Before, a namespace binding used any way except `ns.name` counted every export as used.
+- **More namespace access forms are narrowed.** `ns["a"]` and `require("./x")["a"]` (a string-literal key) credit `a`; a qualified type name (`ns.Shape`), `typeof ns.value` and `import("./x").Shape` credit that one name; `ns!.a`, `(ns).a`, `(ns as T).a` and `(ns satisfies T).a` are seen through; an alias (`const again = ns`) is followed, in any order and through chains. `import x = require("./x")` now binds a namespace; it was ignored before. `typeof import("./x")` and `typeof ns` credit the whole module, as before. A computed index (`ns[key]`) still credits everything.
+- **A module that is cast, returned or typed as `typeof import("./x")` is read for what it is used for (changes results).** The pattern `(_imp_x as typeof import("./x")).a` or `const { a } = require("./x") as typeof import("./x")` credits `a`; before, the type alone credited every export. A function whose body returns a module (`function load() { return require("./x"); }`, `const load = () => import("./x")`, or one declared to return `typeof import("./x")`) makes each `load()` call in the same file stand for the module, through chains of such functions and self-calls. A variable or parameter declared with that type is a module binding. A loader that is exported, anonymous, passed on rather than called, or whose result is passed on still credits everything, and so does `typeof import("./x")` anywhere else (an interface member, a type alias).
+- An exported alias (`export const again = ns`) credits everything, since every importer of `again` can read any member.
+- **A shadowing name is no longer a use of an import (changes results).** A parameter, variable, class, function, catch binding, `for` binding, type parameter, `infer` name, mapped-type key or enum member with the same name as an import hides it inside its scope. Two functions that each bind `m` to a different `require` no longer overwrite each other (the last one used to win for the whole file). `var` hoists to its function; `let`, `const`, classes and functions stay in their block. Value and type names are kept apart: a parameter named `T` does not hide a type `T`. A JSX tag in lower case (`<div>`) is an element, not the binding `div`.
+- **An import is a use only where its name is read (changes results).** `import { a } from "./x"` whose `a` is never referenced, or is referenced only by something that shadows it, no longer counts. A type position counts as a read. A property key, a member name, a label, a type predicate's parameter and the `a` in `import { a as b }` are not reads.
+- `import { a } from "./x"; export { a }` is followed like `export { a } from "./x"`: a re-export, not a use, credited when something imports the exposed name. Exporting a namespace (`export { ns }`) still credits the whole module.
+- **`own-file-only` ignores shadows.** A same-named parameter or local no longer makes an export look used inside its own file, so such an export is `unused`. Only references that resolve to the file's own top-level declaration count.
+
+### Added
+
+- `test/deadExportsPrecision.test.ts`: a fixture for each case above, the 0.2.0 semantics kept (`export *` is not a use; `registerCommand` is `command-only`), and the invalid-source shapes that reach each branch. `test/deadExportsStress.test.ts`: 1,500 modules using every import form with a shadowing trap, checked exactly against an expected list; a use 150 block and function scopes deep; and a file with 20,000 declarations.
+
+### Changed
+
+- `dead-exports` internals: the one 300-line file is now five modules (`scope.ts`, `declarations.ts`, `references.ts`, `moduleUse.ts`, `facts.ts`), each function under the repository's 60-line and complexity-12 limits. Scope resolution reads only the syntax tree (no type checker, no program) and is linear in file size; on a 982-file tree it took 4.3 s against 2.7 s before, and a synthetic 1,500-module tree is checked in well under a second.
+- The documented limitation "shadowed names are handled conservatively or not at all" is replaced in the README; what remains approximate is listed there.
+
 ## [0.2.0] - not yet released
 
 Not published or tagged; the date is set when it is. This version makes the repository suitable as the shared core that a larger project's own checks can mirror: both waiver comment styles, a stricter private-key rule, a wider ratchet, configurable long-function scope, and dead-export analysis that follows re-export barrels, named and `export *`. **Three changes alter results on existing code** (they are marked below): the private-key rule, `dangerousCall`, and `export *` and named re-export handling.

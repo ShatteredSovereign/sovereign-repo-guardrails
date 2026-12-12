@@ -5,8 +5,13 @@
  */
 
 import path from "node:path";
-import type { BindingName, CallExpression, ExportDeclaration, ExportSpecifier, Identifier, Node, ScriptKind, SourceFile, SyntaxKind } from "typescript";
+import type { CallExpression, Declaration, ExportDeclaration, ExportSpecifier, Identifier, ImportDeclaration, Node, ScriptKind, SignatureDeclaration, SourceFile, SyntaxKind } from "typescript";
 import type { TypeScriptApi } from "../typescript.js";
+import { boundNames } from "./declarations.js";
+import { ALL, describeUse, unwrap } from "./moduleUse.js";
+import type { ModuleUse } from "./moduleUse.js";
+import { analyseScopes } from "./scope.js";
+import type { Binding, FileScopes, Reference } from "./scope.js";
 
 /** A name a file exports, declared in that file. */
 export interface ExportedName {
@@ -19,7 +24,7 @@ export interface ExportedName {
 }
 
 /** A use of another file's export. `name` is `*` when any export may be used. */
-interface Reference {
+interface FileReference {
   /** Resolved path of the file being used. */
   target: string;
   /** The export used, `default`, or `*`. */
@@ -41,26 +46,40 @@ export interface FileFacts {
   /** Names declared and exported here. Re-exports are references, not declarations. */
   exports: ExportedName[];
   /** Uses of other files' exports. */
-  references: Reference[];
+  references: FileReference[];
   /**
    * Resolved paths of the files this file re-exports with `export * from`. Not a use of
    * anything by itself: a name counts as used only when something imports it from this file.
    */
   starReexports: string[];
   /**
-   * Named re-exports, `export { a } from "./x"` and `export { a as b } from "./x"`: the name this
-   * file exposes, the file it comes from, and that file's name for it. A re-export is not a use
-   * by itself; it is followed to whatever imports the exposed name.
+   * Named re-exports: `export { a } from "./x"`, `export { a as b } from "./x"`, and the same through
+   * an import (`import { a } from "./x"; export { a }`). The name this file exposes, the file it comes
+   * from, and that file's name for it. A re-export is not a use by itself; it is followed to whatever
+   * imports the exposed name.
    */
   namedReexports: NamedReexport[];
   /** String literals passed as the first argument of a configured command-registering call, such as `registerCommand("name", …)`. */
   commandNames: string[];
-  /** How many times each name is used inside this file, not counting its declaration or export list. */
+  /**
+   * How many times each name is used inside this file: references that resolve to the file's own
+   * top-level declaration of it, not counting its declaration, its export list, or a local that shadows it.
+   */
   ownUses: Map<string, number>;
 }
 
 /** Resolves a module specifier written in the file being analysed. */
 type Resolver = (specifier: string) => string | undefined;
+
+/** What a local binding stands for in another module: one export, or (no `member`) the whole module. */
+interface ModuleBinding {
+  target: string;
+  /** The export it is bound to (`default` for a default import); `undefined` for the whole module. */
+  member?: string;
+}
+
+/** A whole loaded module: the value of an expression such as a `require(...)` call, or what a function returns. */
+type LoadedModule = { target: string } & ({ used: Node } | { returnedFrom: SignatureDeclaration });
 
 /** State shared by the extraction steps for one file. */
 interface Context {
@@ -70,8 +89,10 @@ interface Context {
   /** Names of the calls that register an editor command. */
   commandCalls: ReadonlySet<string>;
   facts: FileFacts;
-  /** Local names bound to a whole module, mapped to the module's resolved path. */
-  namespaces: Map<string, string>;
+  scopes: FileScopes;
+  /** Local bindings that stand for something in another module. */
+  modules: Map<Binding, ModuleBinding>;
+  loads: LoadedModule[];
 }
 
 function scriptKind(ts: TypeScriptApi, file: string): ScriptKind | undefined {
@@ -95,12 +116,6 @@ function hasModifier(ctx: Context, node: Node, wanted: SyntaxKind): boolean {
   return ts.canHaveModifiers(node) && (ts.getModifiers(node) ?? []).some((modifier) => modifier.kind === wanted);
 }
 
-/** The identifiers a declaration name binds; a destructuring pattern binds several. */
-function boundNames(ctx: Context, name: BindingName): Identifier[] {
-  if (ctx.ts.isIdentifier(name)) return [name];
-  return name.elements.flatMap((element) => (ctx.ts.isOmittedExpression(element) ? [] : boundNames(ctx, element.name)));
-}
-
 function isNamedDeclaration(ctx: Context, node: Node): node is Node & { name?: Identifier } {
   const { ts } = ctx;
   return (
@@ -112,12 +127,14 @@ function isNamedDeclaration(ctx: Context, node: Node): node is Node & { name?: I
 /** Record the names an `export`-modified declaration exports. */
 function collectDeclaredExports(ctx: Context, node: Node): void {
   const { ts } = ctx;
-  if (!hasModifier(ctx, node, ts.SyntaxKind.ExportKeyword)) return;
+  // Only a top-level declaration is an export of the file. An `export` inside a namespace body (or an ambient
+  // `declare module` block) names a member of that namespace, reached as `NS.member`, never the file's own export.
+  if (!hasModifier(ctx, node, ts.SyntaxKind.ExportKeyword) || !ts.isSourceFile(node.parent)) return;
   if (hasModifier(ctx, node, ts.SyntaxKind.DefaultKeyword)) {
     addExport(ctx, "default", "default", node);
   } else if (ts.isVariableStatement(node)) {
     for (const declaration of node.declarationList.declarations) {
-      for (const id of boundNames(ctx, declaration.name)) addExport(ctx, id.text, id.text, id);
+      for (const id of boundNames(ts, declaration.name)) addExport(ctx, id.text, id.text, id);
     }
   } else if (isNamedDeclaration(ctx, node)) {
     // For invalid source such as `export function () {}` the parser recovers with an empty
@@ -127,19 +144,33 @@ function collectDeclaredExports(ctx: Context, node: Node): void {
   }
 }
 
-function collectImport(ctx: Context, node: Node): void {
+/** Bind the local name of an import to what it stands for. An import is a use only where the name is read. */
+function bindImport(ctx: Context, name: Identifier, target: string, member: string | undefined): void {
+  const binding = ctx.scopes.declared.get(name);
+  if (binding) ctx.modules.set(binding, member === undefined ? { target } : { target, member });
+}
+
+function collectImport(ctx: Context, node: ImportDeclaration): void {
   const { ts } = ctx;
-  if (!ts.isImportDeclaration(node) || !ts.isStringLiteral(node.moduleSpecifier)) return;
+  if (!ts.isStringLiteral(node.moduleSpecifier) || !node.importClause) return; // `import "./x"` uses no export.
   const target = ctx.resolve(node.moduleSpecifier.text);
+  if (target === undefined) return;
   const clause = node.importClause;
-  if (!clause) return; // `import "./x"` uses no export.
-  if (clause.name) addReference(ctx, target, "default");
+  if (clause.name) bindImport(ctx, clause.name, target, "default");
   const bindings = clause.namedBindings;
-  if (bindings && ts.isNamespaceImport(bindings) && target !== undefined) {
-    ctx.namespaces.set(bindings.name.text, target);
-  } else if (bindings && ts.isNamedImports(bindings)) {
-    for (const element of bindings.elements) addReference(ctx, target, (element.propertyName ?? element.name).text);
+  if (bindings && ts.isNamespaceImport(bindings)) bindImport(ctx, bindings.name, target, undefined);
+  else if (bindings) {
+    for (const element of bindings.elements) bindImport(ctx, element.name, target, (element.propertyName ?? element.name).text);
   }
+}
+
+/** `import lib = require("./x")` binds the whole module. */
+function collectImportEquals(ctx: Context, node: Node): void {
+  const { ts } = ctx;
+  if (!ts.isImportEqualsDeclaration(node) || !ts.isExternalModuleReference(node.moduleReference)) return;
+  const specifier = node.moduleReference.expression;
+  const target = ts.isStringLiteral(specifier) ? ctx.resolve(specifier.text) : undefined;
+  if (target !== undefined) bindImport(ctx, node.name, target, undefined);
 }
 
 /** The names in `export { a as b }`; empty for `export * from`. */
@@ -154,7 +185,7 @@ function listedNames(ctx: Context, node: ExportDeclaration): readonly ExportSpec
  */
 function collectWholeModuleReexport(ctx: Context, node: ExportDeclaration, target: string | undefined): void {
   if (!node.exportClause && target !== undefined) ctx.facts.starReexports.push(target);
-  else if (node.exportClause && ctx.ts.isNamespaceExport(node.exportClause)) addReference(ctx, target, "*");
+  else if (node.exportClause && ctx.ts.isNamespaceExport(node.exportClause)) addReference(ctx, target, ALL);
 }
 
 function collectExportDeclaration(ctx: Context, node: Node): void {
@@ -186,39 +217,60 @@ function loadedModule(ctx: Context, node: CallExpression): string | undefined {
   return isLoad && argument && ts.isStringLiteralLike(argument) ? ctx.resolve(argument.text) : undefined;
 }
 
-/** Skip the wrappers around a call that do not change which value it produces. */
-function unwrap(ctx: Context, node: Node): Node {
-  const { ts } = ctx;
-  let current = node;
-  while (ts.isAwaitExpression(current.parent) || ts.isParenthesizedExpression(current.parent) || ts.isNonNullExpression(current.parent)) {
-    current = current.parent;
-  }
-  return current;
-}
-
-/** Record a use of `target` according to how the loaded module is consumed. */
-function collectLoadUse(ctx: Context, target: string, used: Node): void {
-  const { ts } = ctx;
-  const parent = used.parent;
-  if (ts.isPropertyAccessExpression(parent) && parent.expression === used) {
-    addReference(ctx, target, parent.name.text);
-  } else if (ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name)) {
-    ctx.namespaces.set(parent.name.text, target);
-  } else if (ts.isVariableDeclaration(parent) && ts.isObjectBindingPattern(parent.name)) {
-    for (const element of parent.name.elements) {
-      const key = element.propertyName ?? element.name;
-      addReference(ctx, target, element.dotDotDotToken || !ts.isIdentifier(key) ? "*" : key.text);
-    }
-  } else {
-    addReference(ctx, target, "*");
-  }
-}
-
-/** Record what a `require(...)`/`import(...)` call uses, from how its result is consumed. */
+/** A `require(...)` or `import(...)` call produces a module value; remember it to read how it is used. */
 function collectLoad(ctx: Context, node: Node): void {
   if (!ctx.ts.isCallExpression(node)) return;
   const target = loadedModule(ctx, node);
-  if (target !== undefined) collectLoadUse(ctx, target, unwrap(ctx, node));
+  if (target !== undefined) ctx.loads.push({ used: unwrap(ctx.ts, node), target });
+}
+
+/** The cast `value as typeof import("./x")` (or `satisfies`, or `<typeof import("./x")>value`) that `node` is the type of. */
+function castOf(ctx: Context, node: Node): Node | undefined {
+  const { ts } = ctx;
+  const parent = node.parent;
+  const isCast = ts.isAsExpression(parent) || ts.isSatisfiesExpression(parent) || ts.isTypeAssertionExpression(parent);
+  return isCast && parent.type === node ? parent : undefined;
+}
+
+/**
+ * Take what the declared type `typeof import("./x")` of a variable or parameter lets through: the name is a
+ * binding for the whole module, credited with the members read through it. An exported variable, or a
+ * destructuring pattern, cannot be followed, so it takes everything. Returns false for other holders.
+ */
+function bindTypedValue(ctx: Context, parent: Node, target: string): boolean {
+  const { ts } = ctx;
+  if (!ts.isVariableDeclaration(parent) && !ts.isParameter(parent)) return false;
+  const exported = ts.isVariableDeclaration(parent) && (ts.getCombinedModifierFlags(parent) & ts.ModifierFlags.Export) !== 0;
+  if (exported || !ts.isIdentifier(parent.name)) addReference(ctx, target, ALL);
+  else bindImport(ctx, parent.name, target, undefined);
+  return true;
+}
+
+/**
+ * `import("./x").A` takes `A`. `typeof import("./x")` is the type of the whole module. It only labels a value:
+ * as a cast it makes the cast value a module, as a function's return type it makes the function's calls modules,
+ * and as a variable's or parameter's type it makes that name a module (see {@link bindTypedValue}); what those
+ * values are used for decides what is taken. Anywhere else it takes everything.
+ */
+function collectImportType(ctx: Context, node: Node): void {
+  const { ts } = ctx;
+  if (!ts.isImportTypeNode(node) || !ts.isLiteralTypeNode(node.argument) || !ts.isStringLiteral(node.argument.literal)) return;
+  const target = ctx.resolve(node.argument.literal.text);
+  if (target === undefined) return;
+  let first = node.qualifier;
+  while (first && ts.isQualifiedName(first)) first = first.left;
+  if (first !== undefined) addReference(ctx, target, first.text);
+  else collectWholeModuleType(ctx, node, target);
+}
+
+/** `typeof import("./x")` with no member: the module's type, in a cast, a return type, a declared name, or anywhere else. */
+function collectWholeModuleType(ctx: Context, node: Node, target: string): void {
+  const { ts } = ctx;
+  const parent = node.parent;
+  const cast = castOf(ctx, node);
+  if (cast) ctx.loads.push({ target, used: unwrap(ts, cast) });
+  else if (ts.isFunctionLike(parent) && parent.type === node) ctx.loads.push({ target, returnedFrom: parent });
+  else if (!bindTypedValue(ctx, parent, target)) addReference(ctx, target, ALL);
 }
 
 /** Record the string passed to a command-registering call, such as `registerCommand("name", handler)`. */
@@ -232,44 +284,123 @@ function collectCommand(ctx: Context, node: Node): void {
 }
 
 function declarationPass(ctx: Context, node: Node): void {
+  const { ts } = ctx;
   collectDeclaredExports(ctx, node);
   collectCommand(ctx, node);
-  collectImport(ctx, node);
+  if (ts.isImportDeclaration(node)) collectImport(ctx, node);
+  collectImportEquals(ctx, node);
   collectExportDeclaration(ctx, node);
   collectLoad(ctx, node);
-  ctx.ts.forEachChild(node, (child) => { declarationPass(ctx, child); });
+  collectImportType(ctx, node);
+  ts.forEachChild(node, (child) => { declarationPass(ctx, child); });
 }
 
-/** True when an identifier names something rather than using it. */
-function isDeclaredName(ctx: Context, node: Identifier): boolean {
+/** The local binding behind a function that nothing outside this file can call, or `undefined` for an exported or anonymous one. */
+function privateFunctionBinding(ctx: Context, fn: SignatureDeclaration): Binding | undefined {
   const { ts } = ctx;
-  const parent = node.parent;
-  if (ts.isShorthandPropertyAssignment(parent)) return false; // `{ a }` uses `a`.
-  return ts.isExportSpecifier(parent) || ts.isImportSpecifier(parent) || ("name" in parent && parent.name === node);
+  const holder = ts.isFunctionDeclaration(fn) ? fn : fn.parent;
+  const named = ts.isFunctionDeclaration(holder) ? holder.name : ts.isVariableDeclaration(holder) && holder.initializer === fn ? holder.name : undefined;
+  if (!named || !ts.isIdentifier(named) || (ts.getCombinedModifierFlags(holder as Declaration) & ts.ModifierFlags.Export) !== 0) return undefined;
+  return ctx.scopes.declared.get(named);
 }
 
-function countIdentifier(ctx: Context, node: Identifier): void {
-  const target = ctx.namespaces.get(node.text);
-  const parent = node.parent;
-  if (target !== undefined) {
-    const accessed = ctx.ts.isPropertyAccessExpression(parent) && parent.expression === node;
-    addReference(ctx, target, accessed ? parent.name.text : "*");
+/**
+ * What a module returned by `fn` is used for: the uses of each call `fn()` in this file. A function that is
+ * exported, anonymous, or used other than by calling it hands the module to code this file cannot see, so
+ * every export counts. `seen` ends loops of functions that return each other's results.
+ */
+function returnedUses(ctx: Context, fn: SignatureDeclaration, seen: Set<Node>): ModuleUse[] {
+  const { ts } = ctx;
+  const binding = privateFunctionBinding(ctx, fn);
+  if (!binding) return [{ names: [ALL] }];
+  if (seen.has(fn)) return [];
+  seen.add(fn);
+  const uses: ModuleUse[] = [];
+  for (const { id, binding: referenced } of ctx.scopes.references) {
+    if (referenced !== binding) continue;
+    const call = id.parent;
+    const isCall = ts.isCallExpression(call) && call.expression === id;
+    uses.push(...(isCall ? expandUse(ctx, describeUse(ts, unwrap(ts, call)), seen) : [{ names: [ALL] }]));
   }
-  ctx.facts.ownUses.set(node.text, (ctx.facts.ownUses.get(node.text) ?? 0) + 1);
+  return uses;
 }
 
-/** Count uses of names, and uses of whole-module bindings (which need the declaration pass first). */
-function usagePass(ctx: Context, node: Node): void {
-  if (ctx.ts.isIdentifier(node) && !isDeclaredName(ctx, node)) countIdentifier(ctx, node);
-  ctx.ts.forEachChild(node, (child) => { usagePass(ctx, child); });
+function expandUse(ctx: Context, use: ModuleUse, seen: Set<Node>): ModuleUse[] {
+  return "returnedFrom" in use ? returnedUses(ctx, use.returnedFrom, seen) : [use];
+}
+
+/** How each whole-module value in the file is used: loads, and every reference to a binding that stands for a whole module (outside an export list). */
+function moduleValues(ctx: Context): { use: ModuleUse; target: string }[] {
+  const { ts } = ctx;
+  const values: LoadedModule[] = [...ctx.loads];
+  for (const { id, binding } of ctx.scopes.references) {
+    const bound = ctx.modules.get(binding);
+    if (bound && bound.member === undefined && !ts.isExportSpecifier(id.parent)) values.push({ used: unwrap(ts, id), target: bound.target });
+  }
+  return values.flatMap((value) => {
+    const first = "returnedFrom" in value ? value : describeUse(ts, value.used);
+    return expandUse(ctx, first, new Set<Node>()).map((use) => ({ use, target: value.target }));
+  });
+}
+
+/**
+ * `const again = ns` makes `again` stand for the same module. Repeat until no new alias appears, so a
+ * chain of aliases, and an alias read before its declaration in the file, are both followed.
+ */
+function bindAliases(ctx: Context): void {
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const { use, target } of moduleValues(ctx)) {
+      const alias = "alias" in use ? ctx.scopes.declared.get(use.alias) : undefined;
+      if (alias && !ctx.modules.has(alias)) {
+        ctx.modules.set(alias, { target });
+        changed = true;
+      }
+    }
+  }
+}
+
+/** `import { a } from "./x"; export { a }` re-exports like `export { a } from "./x"`; exporting a namespace exposes the module. */
+function collectLocalExport(ctx: Context, reference: Reference, bound: ModuleBinding | undefined): void {
+  const specifier = reference.id.parent as ExportSpecifier;
+  if (bound?.member !== undefined) {
+    ctx.facts.namedReexports.push({ exposed: specifier.name.text, target: bound.target, source: bound.member });
+  } else if (bound) {
+    addReference(ctx, bound.target, ALL);
+  }
+}
+
+function countReference(ctx: Context, reference: Reference): void {
+  const bound = ctx.modules.get(reference.binding);
+  if (ctx.ts.isExportSpecifier(reference.id.parent)) {
+    collectLocalExport(ctx, reference, bound);
+  } else if (bound?.member !== undefined) {
+    addReference(ctx, bound.target, bound.member);
+  } else if (!bound && reference.binding.moduleLevel && !reference.binding.isImport) {
+    const name = reference.id.text;
+    ctx.facts.ownUses.set(name, (ctx.facts.ownUses.get(name) ?? 0) + 1);
+  }
+}
+
+/** Credit what each use of an imported name, a loaded module or an alias of one takes from the other file. */
+function usagePass(ctx: Context): void {
+  bindAliases(ctx);
+  for (const reference of ctx.scopes.references) countReference(ctx, reference);
+  for (const { use, target } of moduleValues(ctx)) {
+    if ("names" in use) for (const name of use.names) addReference(ctx, target, name);
+  }
 }
 
 /**
  * Parse a file and collect its export and reference facts.
  *
- * A namespace import (`import * as ns`, `const ns = require(...)`) is tracked by
- * its property accesses; if the namespace is used any other way, every export of
- * the target counts as used. Shadowed names are not distinguished.
+ * Names are resolved through lexical scopes, so a parameter, variable, type parameter or class that
+ * shadows an import is not a use of it, and an import counts only where its name is read. A module
+ * bound to a name (`import * as ns`, `const ns = require(...)`, `import ns = require(...)`, or an alias
+ * of one) is credited with just the exports read through it: `ns.a`, `ns["a"]`, `ns.A` in a type, or
+ * `const { a } = ns`. A use that cannot be narrowed (passed on, spread, a computed key, `typeof ns`)
+ * counts every export.
  *
  * @param ts - The TypeScript compiler API.
  * @param file - POSIX path of the file, used to choose the parser mode.
@@ -291,9 +422,11 @@ export function extractFacts(
     resolve,
     commandCalls,
     facts: { exports: [], references: [], starReexports: [], namedReexports: [], commandNames: [], ownUses: new Map() },
-    namespaces: new Map(),
+    scopes: analyseScopes(ts, source),
+    modules: new Map(),
+    loads: [],
   };
   declarationPass(ctx, source);
-  usagePass(ctx, source);
+  usagePass(ctx);
   return ctx.facts;
 }

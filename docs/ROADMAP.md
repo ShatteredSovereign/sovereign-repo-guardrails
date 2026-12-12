@@ -1,6 +1,6 @@
 # Roadmap
 
-A working note for the next change, not a product promise. The package is at version `0.2.0`, unpublished and untagged; the changelog's 0.1.0 and 0.2.0 sections are both still "not yet released".
+A working note for the next change, not a product promise. The package is at version `0.2.1`, unpublished and untagged; the changelog's 0.1.0, 0.2.0 and 0.2.1 sections are all still "not yet released".
 
 ## Architecture
 
@@ -9,7 +9,7 @@ Zero-runtime-dependency TypeScript ESM CLI and library. Four commands, all of wh
 | Command | What it checks |
 | --- | --- |
 | `secrets` | Pattern-shaped credentials in git-tracked files, every file (`--all`), or the index (`--staged`). Findings never include the matched text. |
-| `dead-exports` | Unused, tests-only, own-file-only and command-only exports, via the TypeScript compiler API. Re-export barrels, named and `export *`, are followed name by name. |
+| `dead-exports` | Unused, tests-only, own-file-only and command-only exports, via the TypeScript compiler API. Re-export barrels, named and `export *`, are followed name by name. Names resolve through lexical scopes, so shadowing locals and namespace reads (`ns.a`, `const { a } = ns`) are exact. |
 | `audit` | A summary of `npm audit --json` for every lockfile, with a `--fail-on` threshold. |
 | `ratchet` | Smell counts that may fall but must not rise, against a committed baseline. |
 
