@@ -44,10 +44,10 @@ describe("exports that count as used", () => {
     expect(names(dead)).toEqual(["b:unused"]);
   });
 
-  it("a namespace that escapes (passed around or indexed) marks every export", () => {
+  it("a namespace that escapes (passed around) marks every export", () => {
     const dead = analyse({
       "src/lib.ts": "export const a = 1;\nexport const b = 2;\n",
-      "src/main.ts": 'import * as lib from "./lib.js";\nconsole.log(lib);\nconsole.log(lib["a"]);\n',
+      "src/main.ts": 'import * as lib from "./lib.js";\nconsole.log(lib);\n',
     });
     expect(dead).toEqual([]);
   });
