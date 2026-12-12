@@ -1,6 +1,6 @@
 # Roadmap
 
-A working note for the next change, not a product promise. The package is at version `0.1.0`, unpublished and untagged; the changelog's 0.1.0 section is still "not yet released".
+A working note for the next change, not a product promise. The package is at version `0.2.0`, unpublished and untagged; the changelog's 0.1.0 and 0.2.0 sections are both still "not yet released".
 
 ## Architecture
 
@@ -9,7 +9,7 @@ Zero-runtime-dependency TypeScript ESM CLI and library. Four commands, all of wh
 | Command | What it checks |
 | --- | --- |
 | `secrets` | Pattern-shaped credentials in git-tracked files, every file (`--all`), or the index (`--staged`). Findings never include the matched text. |
-| `dead-exports` | Unused, tests-only and own-file-only exports, via the TypeScript compiler API. |
+| `dead-exports` | Unused, tests-only, own-file-only and command-only exports, via the TypeScript compiler API. `export *` barrels are followed name by name. |
 | `audit` | A summary of `npm audit --json` for every lockfile, with a `--fail-on` threshold. |
 | `ratchet` | Smell counts that may fall but must not rise, against a committed baseline. |
 
@@ -25,7 +25,7 @@ The README Limitations section is the source of truth. In short:
 
 **Secrets, caught:** renamed `.png` / `.map` / `.wasm` and similar when the content is text; `.ENV` and Windows path variants; zero-width, bidi and full-width characters inside a key; every GitHub token type and the other key shapes in the README; a secret that is staged after the working copy was edited or only partly added.
 
-**Secrets, still evadable, by design:** look-alike letters from another script (for example a Cyrillic `ѕ`); base64, hex or otherwise encoded keys; a key split across concatenation, two lines or two files; UTF-16 without a BOM, or UTF-32; files over 5 MB; untracked files unless `--all` is given; a line carrying `guardrails:allow`; Git LFS files (the pointer is scanned, not the contents); `git commit --no-verify`; a hook never installed on a fresh clone; secrets in commit messages or branch names; history (this tool reads current files only; use gitleaks for that).
+**Secrets, still evadable, by design:** look-alike letters from another script (for example a Cyrillic `ѕ`); base64, hex or otherwise encoded keys; a key split across concatenation, two lines or two files; UTF-16 without a BOM, or UTF-32; files over 5 MB; untracked files unless `--all` is given; a line carrying `guardrails:allow` or a reasoned `secret-scan: allow …`; a private key whose body is under 64 characters (200 when cut off) or interrupted by prose; Git LFS files (the pointer is scanned, not the contents); `git commit --no-verify`; a hook never installed on a fresh clone; secrets in commit messages or branch names; history (this tool reads current files only; use gitleaks for that).
 
 **Elsewhere:** `dead-exports` does not read `package.json` `exports` or follow path aliases. An exported `namespace` and an `export import x = require()` are not examined as exports, and the members declared inside a namespace are reported under their own names. `--entry` typos are not validated. `audit` is npm only. `dangerousCall` is name-based. Symlink tests skip on Windows runners that refuse to create links; the policy is covered on Linux and macOS.
 
