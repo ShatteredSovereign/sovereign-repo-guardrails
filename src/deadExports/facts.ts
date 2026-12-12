@@ -32,6 +32,13 @@ export interface FileFacts {
   exports: ExportedName[];
   /** Uses of other files' exports. */
   references: Reference[];
+  /**
+   * Resolved paths of the files this file re-exports with `export * from`. Not a use of
+   * anything by itself: a name counts as used only when something imports it from this file.
+   */
+  starReexports: string[];
+  /** String literals passed as the first argument of a configured command-registering call, such as `registerCommand("name", …)`. */
+  commandNames: string[];
   /** How many times each name is used inside this file, not counting its declaration or export list. */
   ownUses: Map<string, number>;
 }
@@ -44,6 +51,8 @@ interface Context {
   ts: TypeScriptApi;
   source: SourceFile;
   resolve: Resolver;
+  /** Names of the calls that register an editor command. */
+  commandCalls: ReadonlySet<string>;
   facts: FileFacts;
   /** Local names bound to a whole module, mapped to the module's resolved path. */
   namespaces: Map<string, string>;
@@ -123,6 +132,15 @@ function listedNames(ctx: Context, node: ExportDeclaration): readonly ExportSpec
   return clause && ctx.ts.isNamedExports(clause) ? clause.elements : [];
 }
 
+/**
+ * `export * from "./x"` is recorded as a star re-export, to be followed to a real importer;
+ * `export * as ns from "./x"` exposes the module as one value, so everything in it counts as used.
+ */
+function collectWholeModuleReexport(ctx: Context, node: ExportDeclaration, target: string | undefined): void {
+  if (!node.exportClause && target !== undefined) ctx.facts.starReexports.push(target);
+  else if (node.exportClause && ctx.ts.isNamespaceExport(node.exportClause)) addReference(ctx, target, "*");
+}
+
 function collectExportDeclaration(ctx: Context, node: Node): void {
   const { ts } = ctx;
   if (ts.isExportAssignment(node)) {
@@ -131,7 +149,7 @@ function collectExportDeclaration(ctx: Context, node: Node): void {
     const names = listedNames(ctx, node);
     if (node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
       const target = ctx.resolve(node.moduleSpecifier.text);
-      if (!node.exportClause || ts.isNamespaceExport(node.exportClause)) addReference(ctx, target, "*");
+      collectWholeModuleReexport(ctx, node, target);
       for (const element of names) addReference(ctx, target, (element.propertyName ?? element.name).text);
     } else {
       for (const element of names) addExport(ctx, element.name.text, (element.propertyName ?? element.name).text, element.name);
@@ -183,8 +201,19 @@ function collectLoad(ctx: Context, node: Node): void {
   if (target !== undefined) collectLoadUse(ctx, target, unwrap(ctx, node));
 }
 
+/** Record the string passed to a command-registering call, such as `registerCommand("name", handler)`. */
+function collectCommand(ctx: Context, node: Node): void {
+  const { ts } = ctx;
+  if (!ts.isCallExpression(node)) return;
+  const callee = node.expression;
+  const name = ts.isIdentifier(callee) ? callee.text : ts.isPropertyAccessExpression(callee) ? callee.name.text : undefined;
+  const first = node.arguments[0];
+  if (name !== undefined && ctx.commandCalls.has(name) && first && ts.isStringLiteralLike(first)) ctx.facts.commandNames.push(first.text);
+}
+
 function declarationPass(ctx: Context, node: Node): void {
   collectDeclaredExports(ctx, node);
+  collectCommand(ctx, node);
   collectImport(ctx, node);
   collectExportDeclaration(ctx, node);
   collectLoad(ctx, node);
@@ -226,14 +255,22 @@ function usagePass(ctx: Context, node: Node): void {
  * @param file - POSIX path of the file, used to choose the parser mode.
  * @param text - The file's contents.
  * @param resolve - Resolves this file's relative specifiers.
+ * @param commandCalls - Names of calls that register an editor command; their first string argument is recorded.
  */
-export function extractFacts(ts: TypeScriptApi, file: string, text: string, resolve: Resolver): FileFacts {
+export function extractFacts(
+  ts: TypeScriptApi,
+  file: string,
+  text: string,
+  resolve: Resolver,
+  commandCalls: ReadonlySet<string>,
+): FileFacts {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, scriptKind(ts, file));
   const ctx: Context = {
     ts,
     source,
     resolve,
-    facts: { exports: [], references: [], ownUses: new Map() },
+    commandCalls,
+    facts: { exports: [], references: [], starReexports: [], commandNames: [], ownUses: new Map() },
     namespaces: new Map(),
   };
   declarationPass(ctx, source);
