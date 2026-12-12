@@ -5,6 +5,21 @@
  */
 const filler = (length: number): string => "a1B2".repeat(Math.ceil(length / 4)).slice(0, length);
 
+/** Base64-alphabet text of exactly `length` characters. Not a key. */
+export const base64Text = (length: number): string => "a1B2/+Zz".repeat(Math.ceil(length / 8)).slice(0, length);
+
+/**
+ * A private-key block: header, `bodyLines` lines of 64 base64 characters, END marker. The markers are
+ * assembled at run time and the body is filler, so no real or secret-shaped key exists in the repository.
+ *
+ * @param label - What follows `BEGIN `, such as `RSA PRIVATE KEY` or `PGP PRIVATE KEY BLOCK`.
+ * @param bodyLines - How many 64-character lines to put between the markers.
+ */
+export function fakePrivateKeyBlock(label = "RSA PRIVATE KEY", bodyLines = 4): string {
+  const marker = (word: string): string => ["-----" + word, label + "-----"].join(" ");
+  return [marker("BEGIN"), ...Array.from({ length: bodyLines }, () => base64Text(64)), marker("END")].join("\n");
+}
+
 export const fakeSecrets = {
   anthropic: (): string => `sk-ant-${filler(30)}`,
   openaiProject: (): string => `sk-proj-${filler(30)}`,
@@ -29,7 +44,9 @@ export const fakeSecrets = {
   digitalOcean: (): string => `dop_v1_${"0123abcd".repeat(8)}`,
   slackWebhook: (): string => `https://hooks.slack.com/services/TABC12345/BDEF67890/${filler(24)}`,
   awsSecretAssignment: (): string => `aws_secret_access_key = ${filler(40)}`,
+  pgpBlock: (): string => fakePrivateKeyBlock("PGP PRIVATE KEY BLOCK"),
   pgpHeader: (): string => ["-----BEGIN", "PGP", "PRIVATE", "KEY", "BLOCK-----"].join(" "),
   bearer: (): string => `Bearer ${filler(30)}`,
   privateKeyHeader: (): string => ["-----BEGIN", "RSA", "PRIVATE", "KEY-----"].join(" "),
+  privateKeyBlock: (): string => fakePrivateKeyBlock(),
 };

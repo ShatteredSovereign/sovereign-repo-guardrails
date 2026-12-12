@@ -18,7 +18,7 @@ describe("scanText: provider keys and tokens", () => {
     ["AWS access key id", fakeSecrets.aws, "provider-key"],
     ["Slack token", fakeSecrets.slack, "provider-key"],
     ["bearer token", fakeSecrets.bearer, "bearer-token"],
-    ["private key header", fakeSecrets.privateKeyHeader, "private-key"],
+    ["private key block", fakeSecrets.privateKeyBlock, "private-key"],
     ["GitHub OAuth token", fakeSecrets.githubOauth, "provider-key"],
     ["GitHub server token", fakeSecrets.githubServer, "provider-key"],
     ["GitHub refresh token", fakeSecrets.githubRefresh, "provider-key"],
@@ -33,7 +33,7 @@ describe("scanText: provider keys and tokens", () => {
     ["DigitalOcean token", fakeSecrets.digitalOcean, "provider-key"],
     ["Slack webhook", fakeSecrets.slackWebhook, "provider-key"],
     ["AWS secret access key assignment", fakeSecrets.awsSecretAssignment, "provider-key"],
-    ["PGP private key block", fakeSecrets.pgpHeader, "private-key"],
+    ["PGP private key block", fakeSecrets.pgpBlock, "private-key"],
   ];
 
   it.each(cases)("flags a %s", (_label, build, kind) => {

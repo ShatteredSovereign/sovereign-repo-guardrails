@@ -12,8 +12,10 @@ import { gitTrackedFiles, listFiles } from "../files.js";
 import { stagedFiles } from "../gitIndex.js";
 import { isEnvFile, isPlaceholder, LINE_PATTERNS } from "./patterns.js";
 import type { SecretKind } from "./patterns.js";
+import { privateKeyBlockLines } from "./privateKey.js";
 import { classifyContent, readScannable, SKIP_REASONS } from "./read.js";
 import type { ReadOutcome, SkipReason } from "./read.js";
+import { isWaived } from "./waivers.js";
 
 /** A line that looks like it contains a secret. */
 export interface SecretFinding {
@@ -50,9 +52,6 @@ export interface ScanResult {
   skippedByReason: Record<SkipReason, number>;
 }
 
-/** A line carrying this marker is never reported. Use it for test fixtures and documentation. */
-export const ALLOW_MARKER = "guardrails:allow";
-
 const DEFAULT_MAX_FILE_BYTES = 5_000_000;
 
 /** Characters that are not ASCII: only lines containing one can change when normalised. */
@@ -61,47 +60,59 @@ const NON_ASCII = /[^\p{ASCII}]/u;
 /** Invisible format characters: zero-width spaces and joiners, soft hyphens, bidirectional controls, tag characters. */
 const FORMAT_CHARACTERS = /\p{Cf}/gu;
 
+/** A line with invisible format characters removed and compatibility forms (full-width letters, ligatures) folded to ASCII. */
+function foldLine(line: string): string {
+  return NON_ASCII.test(line) ? line.replace(FORMAT_CHARACTERS, "").normalize("NFKC") : line;
+}
+
 /**
- * The forms of a line to match against: as written, and, when it has non-ASCII
- * characters, with invisible format characters removed and compatibility forms
- * (full-width letters, ligatures) folded to ASCII. Both are tried because folding
- * can change what precedes a key and so what the pattern's boundary sees.
+ * The kinds of secret one line shows. The line is matched as written and, when it has
+ * non-ASCII characters, folded too: both are tried because folding can change what
+ * precedes a key and so what the pattern's boundary sees.
  */
-function lineForms(line: string): string[] {
-  if (!NON_ASCII.test(line)) return [line];
-  const folded = line.replace(FORMAT_CHARACTERS, "").normalize("NFKC");
-  return folded === line ? [line] : [line, folded];
+function lineKinds(line: string, folded: string, dotenv: boolean): Set<SecretKind> {
+  const kinds = new Set<SecretKind>();
+  const forms = folded === line ? [line] : [line, folded];
+  for (const { kind, pattern } of LINE_PATTERNS) {
+    for (const form of forms) {
+      pattern.lastIndex = 0;
+      if (pattern.test(form)) kinds.add(kind);
+    }
+  }
+  if (dotenv) {
+    const assignment = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
+    if (assignment && !isPlaceholder(assignment[1] as string, assignment[2] as string)) {
+      kinds.add("env-assignment");
+    }
+  }
+  return kinds;
 }
 
 /**
  * Scan one file's text. Pure: no file access.
+ *
+ * A line is skipped when it is waived (see `waivers.ts`: `guardrails:allow`, or
+ * `secret-scan: allow <reason>` on the line or in a comment line above it). A private key
+ * is reported on its header line, and only when key material follows it (see `privateKey.ts`).
  *
  * @param file - The file's path, used for dotenv detection and in findings.
  * @param text - The file's contents.
  * @returns One finding per kind per line, in line order.
  */
 export function scanText(file: string, text: string): SecretFinding[] {
-  const findings: SecretFinding[] = [];
+  const lines = text.split(/\r?\n/);
+  const folded = lines.map(foldLine);
   const dotenv = isEnvFile(file);
-  text.split(/\r?\n/).forEach((line, index) => {
-    if (line.includes(ALLOW_MARKER)) return;
-    const kinds = new Set<SecretKind>();
-    const forms = lineForms(line);
-    for (const { kind, pattern } of LINE_PATTERNS) {
-      for (const form of forms) {
-        pattern.lastIndex = 0;
-        if (pattern.test(form)) kinds.add(kind);
-      }
-    }
-    if (dotenv) {
-      const assignment = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
-      if (assignment && !isPlaceholder(assignment[1] as string, assignment[2] as string)) {
-        kinds.add("env-assignment");
-      }
-    }
+  const findings: SecretFinding[] = [];
+  lines.forEach((line, index) => {
+    const kinds = lineKinds(line, folded[index] as string, dotenv);
+    if (kinds.size === 0 || isWaived(lines, index)) return;
     for (const kind of kinds) findings.push({ file, line: index + 1, kind });
   });
-  return findings;
+  for (const line of privateKeyBlockLines(folded.join("\n"))) {
+    if (!isWaived(lines, line - 1)) findings.push({ file, line, kind: "private-key" });
+  }
+  return findings.sort((a, b) => a.line - b.line);
 }
 
 /** A file and what reading it gave. */
