@@ -119,7 +119,7 @@ Examines the exports of files under each `--src` directory (default `src`; `.` m
 
 References are read from every `.ts`, `.tsx`, `.js`, `.jsx`, `.mts`, `.cts`, `.mjs` and `.cjs` file under the root, outside `node_modules` and build output. It understands named, default and namespace imports, `export … from` and `export *`, `require`, and dynamic `import()`. Test files are recognised by directory (`test/`, `tests/`, `__tests__/`) or name (`.test.`, `.spec.`).
 
-`--entry` marks a file as public API: its own exports are never reported, and everything it re-exports counts as used. A barrel that re-exports a name by name (`export { a } from`) counts as a use of it. An `export *` barrel does **not** count as using everything it re-exports: each name is followed through the barrel (and through barrels of barrels) to a file that really imports it, and a name nobody imports stays reported. `export * as ns from` still counts everything in the module as used, because the namespace is one value. List package entry points as entries. `--fail` exits 1 when anything is `unused`; the other categories never fail the command.
+`--entry` marks a file as public API: its own exports are never reported, and everything it re-exports counts as used. A re-export is **never a use by itself**, whether it names its exports (`export { a } from`, `export { a as b } from`) or re-exports everything (`export * from`): each name is followed through barrels, chains and cycles to a file that really imports it, and a name nobody imports stays reported. `export * as ns from` still counts everything in the module as used, because the namespace is one value. List package entry points as entries. `--fail` exits 1 when anything is `unused`; the other categories never fail the command.
 
 ### `audit`
 
@@ -160,8 +160,8 @@ import { findDeadExports, measureProject, scanSecrets } from "sovereign-repo-gua
 const { findings } = scanSecrets(".");                     // [{ file, line, kind }]
 const dead = findDeadExports(".", { srcDirs: ["src"], entryPoints: ["src/index.ts"] });
 const { totals } = measureProject(".", { srcDirs: ["src"], maxFunctionLines: 80 });
-// Count long functions (over 150 lines) only under src/engine:
-measureProject(".", { maxFunctionLines: 150, longFunctionDirs: ["src/engine"] });
+// Count long functions only under src/core (the threshold and the default scope, over 100 lines everywhere, are unchanged unless you set them):
+measureProject(".", { longFunctionDirs: ["src/core"] });
 ```
 
 ## Limitations

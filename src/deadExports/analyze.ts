@@ -102,31 +102,60 @@ function collectFacts(
   return { facts, uses };
 }
 
+/** An entry-point barrel is a public API, so everything it re-exports counts as used. */
+function markEntryReexports(facts: ReadonlyMap<string, FileFacts>, uses: UseMap, entryPoints: ReadonlySet<string>): void {
+  for (const [file, fileFacts] of facts) {
+    if (!entryPoints.has(file)) continue;
+    const flags = { prod: !isTestFile(file), test: isTestFile(file) };
+    for (const target of fileFacts.starReexports) markUsed(uses, target, "*", flags);
+    for (const reexport of fileFacts.namedReexports) markUsed(uses, reexport.target, reexport.source, flags);
+  }
+}
+
+/** Pass what is used of one barrel on to the files it re-exports. Returns true when that is new. */
+function passOnUses(file: string, fileFacts: FileFacts, uses: UseMap): boolean {
+  const own = new Set(fileFacts.exports.map((exported) => exported.name));
+  const exposed = new Set(fileFacts.namedReexports.map((reexport) => reexport.exposed));
+  const used = [...(uses.get(file) ?? [])];
+  let changed = false;
+  for (const target of fileFacts.starReexports) {
+    for (const [name, flags] of used) {
+      // `export *` never re-exports `default`, and a local declaration or a named re-export shadows it.
+      const shadowed = own.has(name) || exposed.has(name);
+      if (name !== "default" && !shadowed && markUsed(uses, target, name, flags)) changed = true;
+    }
+  }
+  for (const reexport of fileFacts.namedReexports) {
+    const flags = combinedFlags(uses.get(file), reexport.exposed);
+    if (flags !== undefined && markUsed(uses, reexport.target, reexport.source, flags)) changed = true;
+  }
+  return changed;
+}
+
 /**
- * Follow `export *` barrels. A barrel does not use what it re-exports: a name is used
+ * Follow re-export barrels, named (`export { a } from`, `export { a as b } from`) and `export *`.
+ * A barrel does not use what it re-exports: a name is used
  * only when something imports it from the barrel, and that use passes on to the file
  * the name comes from (a name the barrel declares itself stays its own, and `default`
  * is never re-exported by `export *`). An entry-point barrel is a public API, so
  * everything it re-exports counts as used. Repeats until nothing changes, so chains and
  * cycles of barrels settle; each pass only adds flags, so it ends.
  */
-function followStarReexports(facts: ReadonlyMap<string, FileFacts>, uses: UseMap, entryPoints: ReadonlySet<string>): void {
-  for (const [file, fileFacts] of facts) {
-    if (!entryPoints.has(file)) continue;
-    for (const target of fileFacts.starReexports) markUsed(uses, target, "*", { prod: !isTestFile(file), test: isTestFile(file) });
-  }
+function followReexports(facts: ReadonlyMap<string, FileFacts>, uses: UseMap, entryPoints: ReadonlySet<string>): void {
+  markEntryReexports(facts, uses, entryPoints);
   let changed = true;
   while (changed) {
     changed = false;
-    for (const [file, fileFacts] of facts) {
-      const own = new Set(fileFacts.exports.map((exported) => exported.name));
-      for (const target of fileFacts.starReexports.filter((star) => star !== file)) {
-        for (const [name, flags] of [...(uses.get(file) ?? [])]) {
-          if (name !== "default" && !own.has(name) && markUsed(uses, target, name, flags)) changed = true;
-        }
-      }
-    }
+    for (const [file, fileFacts] of facts) if (passOnUses(file, fileFacts, uses)) changed = true;
   }
+}
+
+/** How `name` (or anything, through `*`) is used in the given file's use map; `undefined` when it is not used. */
+function combinedFlags(byName: Map<string, UseFlags> | undefined, name: string): UseFlags | undefined {
+  const exact = byName?.get(name);
+  const all = byName?.get("*");
+  if (exact === undefined && all === undefined) return undefined;
+  return { prod: exact?.prod === true || all?.prod === true, test: exact?.test === true || all?.test === true };
 }
 
 /** Names registered as editor commands, with the production files that register them. */
@@ -157,10 +186,11 @@ function categorise(
 /**
  * Find exports that are never used by production code in another file.
  *
- * A barrel that re-exports a name by name (`export { a } from`) counts as a use of it. An
- * `export *` barrel does not: each name is followed through to a file that really imports
- * it, and a name nobody imports stays reported. Mark a barrel or `package.json` entry file
- * as an entry point to exempt its own exports and count everything it re-exports as used.
+ * A re-export is never a use by itself, whether it names its exports (`export { a } from`,
+ * `export { a as b } from`) or re-exports everything (`export * from`): each name is followed
+ * through barrels, chains and cycles to a file that really imports it, and a name nobody
+ * imports stays reported. Mark a barrel or `package.json` entry file as an entry point to
+ * exempt its own exports and count everything it re-exports as used.
  *
  * @param ts - The TypeScript compiler API.
  * @param files - Every file to analyse. References are read from all of them.
@@ -174,7 +204,7 @@ export function analyzeExports(
 ): DeadExport[] {
   const entryPoints = options.entryPoints ?? new Set<string>();
   const { facts, uses } = collectFacts(ts, files, new Set(options.commandCalls ?? DEFAULT_COMMAND_CALLS));
-  followStarReexports(facts, uses, entryPoints);
+  followReexports(facts, uses, entryPoints);
   const registrations = commandRegistrations(facts);
   const examined = files.filter(
     (file) => options.isSource(file.path) && !isTestFile(file.path) && !entryPoints.has(file.path),

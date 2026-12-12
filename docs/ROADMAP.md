@@ -9,7 +9,7 @@ Zero-runtime-dependency TypeScript ESM CLI and library. Four commands, all of wh
 | Command | What it checks |
 | --- | --- |
 | `secrets` | Pattern-shaped credentials in git-tracked files, every file (`--all`), or the index (`--staged`). Findings never include the matched text. |
-| `dead-exports` | Unused, tests-only, own-file-only and command-only exports, via the TypeScript compiler API. `export *` barrels are followed name by name. |
+| `dead-exports` | Unused, tests-only, own-file-only and command-only exports, via the TypeScript compiler API. Re-export barrels, named and `export *`, are followed name by name. |
 | `audit` | A summary of `npm audit --json` for every lockfile, with a `--fail-on` threshold. |
 | `ratchet` | Smell counts that may fall but must not rise, against a committed baseline. |
 

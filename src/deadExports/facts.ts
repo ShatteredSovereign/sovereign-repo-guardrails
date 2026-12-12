@@ -26,6 +26,16 @@ interface Reference {
   name: string;
 }
 
+/** One named re-export. */
+interface NamedReexport {
+  /** The name this file exposes. */
+  exposed: string;
+  /** Resolved path of the file the name comes from. */
+  target: string;
+  /** The name in the target file. */
+  source: string;
+}
+
 /** Everything {@link extractFacts} learns about one file. */
 export interface FileFacts {
   /** Names declared and exported here. Re-exports are references, not declarations. */
@@ -37,6 +47,12 @@ export interface FileFacts {
    * anything by itself: a name counts as used only when something imports it from this file.
    */
   starReexports: string[];
+  /**
+   * Named re-exports, `export { a } from "./x"` and `export { a as b } from "./x"`: the name this
+   * file exposes, the file it comes from, and that file's name for it. A re-export is not a use
+   * by itself; it is followed to whatever imports the exposed name.
+   */
+  namedReexports: NamedReexport[];
   /** String literals passed as the first argument of a configured command-registering call, such as `registerCommand("name", …)`. */
   commandNames: string[];
   /** How many times each name is used inside this file, not counting its declaration or export list. */
@@ -150,7 +166,11 @@ function collectExportDeclaration(ctx: Context, node: Node): void {
     if (node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
       const target = ctx.resolve(node.moduleSpecifier.text);
       collectWholeModuleReexport(ctx, node, target);
-      for (const element of names) addReference(ctx, target, (element.propertyName ?? element.name).text);
+      for (const element of names) {
+        if (target !== undefined) {
+          ctx.facts.namedReexports.push({ exposed: element.name.text, target, source: (element.propertyName ?? element.name).text });
+        }
+      }
     } else {
       for (const element of names) addExport(ctx, element.name.text, (element.propertyName ?? element.name).text, element.name);
     }
@@ -270,7 +290,7 @@ export function extractFacts(
     source,
     resolve,
     commandCalls,
-    facts: { exports: [], references: [], starReexports: [], commandNames: [], ownUses: new Map() },
+    facts: { exports: [], references: [], starReexports: [], namedReexports: [], commandNames: [], ownUses: new Map() },
     namespaces: new Map(),
   };
   declarationPass(ctx, source);
