@@ -61,14 +61,19 @@ describe("deeply nested and very wide files", () => {
   const nest = (depth: number, shadowAt: number | undefined, innermost: string): string => {
     let text = innermost;
     for (let level = depth; level > 0; level--) {
-      text = level === shadowAt ? `(function (ns) { return [ns, ${text}]; })(0)` : `(function () { return ${text}; })()`;
+      text = level === shadowAt ? `{ (function (ns) { return [ns, ${text}]; })(0) }` : `{ const inner = () => ${text}; inner(); }`;
     }
     return `import * as ns from "./lib.js";\nexport const out = ${text};\n`;
   };
 
-  it("finds a use 300 scopes down, and loses it when one scope between shadows the name", () => {
-    expect(inFile(analyse({ ...lib, "src/main.ts": nest(300, undefined, "ns.a") }), "src/lib.ts")).toEqual(["b:unused"]);
-    expect(inFile(analyse({ ...lib, "src/main.ts": nest(300, 150, "ns.a") }), "src/lib.ts")).toEqual(["a:unused", "b:unused"]);
+  // Each level is a block and a function body: 150 levels, about as many nested
+  // scopes as the old 300 nested parenthesized calls. Those parentheses made
+  // TypeScript's parser recurse deeply enough to exceed Node 22's call stack on
+  // the Linux and macOS CI legs. Block nesting does not, and this test checks
+  // that block scopes are tracked as well.
+  it("finds a use 150 block and function scopes down, and loses it when one scope between shadows the name", () => {
+    expect(inFile(analyse({ ...lib, "src/main.ts": nest(150, undefined, "ns.a") }), "src/lib.ts")).toEqual(["b:unused"]);
+    expect(inFile(analyse({ ...lib, "src/main.ts": nest(150, 75, "ns.a") }), "src/lib.ts")).toEqual(["a:unused", "b:unused"]);
   });
 
   it("handles a file with 20,000 declarations and references", () => {

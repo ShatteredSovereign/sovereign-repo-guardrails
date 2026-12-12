@@ -21,7 +21,7 @@ Not published or tagged; the date is set when it is. `dead-exports` now resolves
 
 ### Added
 
-- `test/deadExportsPrecision.test.ts`: a fixture for each case above, the 0.2.0 semantics kept (`export *` is not a use; `registerCommand` is `command-only`), and the invalid-source shapes that reach each branch. `test/deadExportsStress.test.ts`: 1,500 modules using every import form with a shadowing trap, checked exactly against an expected list; a use 300 scopes deep; and a file with 20,000 declarations.
+- `test/deadExportsPrecision.test.ts`: a fixture for each case above, the 0.2.0 semantics kept (`export *` is not a use; `registerCommand` is `command-only`), and the invalid-source shapes that reach each branch. `test/deadExportsStress.test.ts`: 1,500 modules using every import form with a shadowing trap, checked exactly against an expected list; a use 150 block and function scopes deep; and a file with 20,000 declarations.
 
 ### Changed
 
