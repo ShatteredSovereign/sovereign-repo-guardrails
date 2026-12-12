@@ -96,6 +96,52 @@ describe("dead-exports", () => {
   });
 });
 
+describe("dead-exports: command-only exports", () => {
+  const files = {
+    "src/lib.ts": "export function runScan() {}\nexport function stale() {}\n",
+    "src/extension.ts": 'registerCommand("runScan", () => 0);\n',
+  };
+  const args = (root: string, ...extra: string[]): string[] => ["dead-exports", "--root", root, "--entry", "src/extension.ts", ...extra];
+
+  it("lists them in their own section, not among the dead exports, and does not count them as dead", () => {
+    const result = cli(args(makeProject(files)));
+    expect(result.code).toBe(ExitCode.Ok);
+    expect(result.out).toBe(
+      "src/lib.ts:2  stale  unused\n" +
+        "1 dead export.\n" +
+        "\n" +
+        "Command-only, for review (nothing imports these; each is named in a command registration, so they are not counted as dead or as used):\n" +
+        "src/lib.ts:1  runScan\n" +
+        "1 command-only export.\n",
+    );
+  });
+
+  it("prints no command-only section when there are none", () => {
+    const root = makeProject({ "src/lib.ts": "export function stale() {}\n" });
+    expect(cli(args(root)).out).toBe("src/lib.ts:1  stale  unused\n1 dead export.\n");
+  });
+
+  it("does not fail --fail for a command-only export, and still fails for an unused one", () => {
+    const onlyCommand = makeProject({ "src/lib.ts": "export function runScan() {}\n", "src/extension.ts": files["src/extension.ts"] });
+    expect(cli(args(onlyCommand, "--fail")).code).toBe(ExitCode.Ok);
+    expect(cli(args(makeProject(files), "--fail")).code).toBe(ExitCode.Findings);
+  });
+
+  it("marks the category in JSON output", () => {
+    const parsed = JSON.parse(cli(args(makeProject(files), "--json")).out) as { name: string; category: string }[];
+    expect(parsed.map((item) => `${item.name}:${item.category}`)).toEqual(["runScan:command-only", "stale:unused"]);
+  });
+
+  it("takes other call names with --command-call, and none with --no-command-calls", () => {
+    const root = makeProject({ "src/lib.ts": "export function runScan() {}\n", "src/extension.ts": 'addAction("runScan", 0);\n' });
+    expect(cli(args(root)).out).toBe("src/lib.ts:1  runScan  unused\n1 dead export.\n");
+    expect(cli(args(root, "--command-call", "addAction")).out).toContain("1 command-only export.");
+    const registered = makeProject(files);
+    expect(cli(args(registered, "--no-command-calls")).out).toContain("src/lib.ts:1  runScan  unused");
+    expect(cli(args(registered, "--no-command-calls")).out).not.toContain("Command-only");
+  });
+});
+
 describe("audit", () => {
   const vulnerable: AuditRunner = () => ({
     stdout: JSON.stringify({
@@ -153,6 +199,26 @@ describe("ratchet", () => {
   it("fails with a hint when there is no baseline", () => {
     const root = makeProject({ "src/a.ts": smelly });
     expect(cli(["ratchet", "--root", root])).toMatchObject({ code: ExitCode.Failure, err: expect.stringContaining("--update") as unknown });
+  });
+
+  it("counts long functions only under --long-function-dir, at --max-function-lines", () => {
+    const long = `function f() {\n${"  step();\n".repeat(30)}}\n`;
+    const root = makeProject({ "src/engine/a.ts": long, "src/other/b.ts": long });
+    expect(cli(["ratchet", "--root", root, "--max-function-lines", "20", "--update"]).out).toContain("longFunction: 2\n");
+    const scoped = ["--max-function-lines", "20", "--long-function-dir", "src/engine", "--baseline", "scoped.json", "--update"];
+    expect(cli(["ratchet", "--root", root, ...scoped]).out).toContain("longFunction: 1\n");
+  });
+
+  it("exits 2 and names the directory when --long-function-dir does not exist or holds nothing measured", () => {
+    const root = makeProject({ "src/a.ts": "export {};\n", "src/empty/readme.md": "x" });
+    expect(cli(["ratchet", "--root", root, "--long-function-dir", "src/engin"])).toEqual({
+      code: ExitCode.Failure,
+      out: "",
+      err: "Source directory not found: src/engin\n",
+    });
+    expect(cli(["ratchet", "--root", root, "--long-function-dir", "src/empty"]).err).toBe(
+      "No measured file under long-function directory: src/empty\n",
+    );
   });
 
   it("creates the baseline with --update, then passes against it", () => {

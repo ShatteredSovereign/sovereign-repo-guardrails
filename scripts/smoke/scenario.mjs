@@ -26,6 +26,9 @@ const fake = {
   bearer: `Bearer ${fill(30)}`,
   pem: ["-----BEGIN", "RSA", "PRIVATE", "KEY-----"].join(" "),
 };
+// A private key is flagged for its key material, not for its header: a complete block, a header in prose.
+const pemBlock = [fake.pem, fill(64), fake.pem.replace("BEGIN", "END")].join("\n");
+const pemProse = `The scanner looks for ${fake.pem} followed by key material.\n`;
 
 /** Run the installed CLI in `cwd`; returns exit code and output. */
 function cli(cwd, ...args) {
@@ -72,12 +75,14 @@ write(repo, {
   "src/index.ts": 'export { main } from "./app.js";\n',
   "test/config.test.ts": 'import { onlyTests } from "../src/config.js";\nonlyTests();\n',
   ".env": `OPENAI_API_KEY=${fake.openai}\nEMPTY_TOKEN=\nCALLBACK_SECRET=https://example.com/cb\n`,
-  "keys/id_rsa": `${fake.pem}\nnot-a-real-key\n`,
+  "keys/id_rsa": `${pemBlock}\n`,
+  "docs/notes.md": pemProse,
+  "src/fixture.ts": `// secret-scan: allow public test fixture\nexport const fixture = "${fake.github}";\n`,
   ".gitignore": "node_modules\n",
 });
 const git = (...args) => execFileSync("git", args, { cwd: repo, stdio: "pipe" });
 git("init", "-q");
-git("add", "package.json", "src", "test", ".env", "keys", ".gitignore");
+git("add", "package.json", "src", "test", ".env", "keys", "docs", ".gitignore");
 git("-c", "user.name=smoke", "-c", "user.email=smoke@example.invalid", "commit", "-qm", "sample");
 write(repo, { "untracked.ts": `export const t = "${fake.github}";\n` });
 
@@ -100,6 +105,8 @@ const checks = [
       }
       assert.ok(!r.out.includes("src/config.ts:3"), "guardrails:allow line was reported");
       assert.ok(!r.out.includes("untracked.ts"), "untracked file scanned without --all");
+      assert.ok(!r.out.includes("docs/notes.md"), "a private-key header in prose was reported");
+      assert.ok(!r.out.includes("src/fixture.ts"), "a reasoned secret-scan: allow line was reported");
       for (const secret of Object.values(fake)) assert.ok(!r.out.includes(secret), "secret text leaked into output");
     },
   ],

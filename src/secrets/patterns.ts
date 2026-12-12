@@ -40,17 +40,13 @@ export const PROVIDER_KEY_SHAPES: readonly string[] = [
 /** One alternation of every provider shape. */
 const PROVIDER_KEYS = PROVIDER_KEY_SHAPES.join("|");
 
-/** Patterns applied to every scanned line. */
+/** Patterns applied to every scanned line. A private key spans lines, so it is detected separately (see `privateKey.ts`). */
 export const LINE_PATTERNS: readonly SecretPattern[] = [
   { kind: "provider-key", pattern: new RegExp(`(?<![A-Za-z0-9])(?:${PROVIDER_KEYS})`, "g") },
   // The secret half of an AWS key pair has no prefix, so it is recognised by its name and 40-character value.
   { kind: "provider-key", pattern: /aws_?secret_?(?:access_?)?key["']?[ \t]*[:=][ \t]*["']?[A-Za-z0-9/+=]{40}(?![A-Za-z0-9/+=])/gi },
   // HTTP auth schemes are case-insensitive (RFC 9110), and `bearer …` is common in curl examples.
   { kind: "bearer-token", pattern: /(?<![A-Za-z0-9])bearer\s+[A-Za-z0-9\-._~+/]{20,}={0,2}/gi },
-  {
-    kind: "private-key",
-    pattern: /-----BEGIN (?:(?:RSA |OPENSSH |EC |DSA |ENCRYPTED )?PRIVATE KEY|PGP PRIVATE KEY BLOCK)-----/g,
-  },
 ];
 
 /** Names that mark an environment variable as sensitive. */

@@ -234,6 +234,287 @@ describe("categories", () => {
   });
 });
 
+describe("export * barrels do not count as using everything they re-export", () => {
+  const lib = "export const a = 1;\nexport const b = 2;\nexport const c = 3;\nexport default function d() { return 4; }\n";
+
+  it("reports every name when nothing imports the barrel", () => {
+    const dead = analyse({ "src/lib.ts": lib, "src/barrel.ts": 'export * from "./lib.js";\n' });
+    expect(names(dead)).toEqual(["a:unused", "b:unused", "c:unused", "default:unused"]);
+  });
+
+  it("credits only the names an importer takes from the barrel", () => {
+    const dead = analyse({
+      "src/lib.ts": lib,
+      "src/barrel.ts": 'export * from "./lib.js";\n',
+      "src/main.ts": 'import { a } from "./barrel.js";\nexport const main = a;\n',
+    });
+    expect(names(dead)).toEqual(["b:unused", "c:unused", "default:unused", "main:unused"]);
+  });
+
+  it("follows a name through a chain of barrels, and through a renamed import", () => {
+    const dead = analyse({
+      "src/lib.ts": lib,
+      "src/inner.ts": 'export * from "./lib.js";\n',
+      "src/outer.ts": 'export * from "./inner.js";\n',
+      "src/main.ts": 'import { b as renamed } from "./outer.js";\nexport const main = renamed;\n',
+    });
+    expect(names(dead)).toEqual(["a:unused", "c:unused", "default:unused", "main:unused"]);
+  });
+
+  it("follows a barrel that re-exports several files, and a file re-exported by two barrels", () => {
+    const dead = analyse({
+      "src/one.ts": "export const x = 1;\nexport const y = 2;\n",
+      "src/two.ts": "export const z = 3;\n",
+      "src/barrel.ts": 'export * from "./one.js";\nexport * from "./two.js";\n',
+      "src/other.ts": 'export * from "./one.js";\n',
+      "src/main.ts": 'import { x, z } from "./barrel.js";\nimport { y } from "./other.js";\nexport const main = [x, y, z];\n',
+    });
+    expect(names(dead)).toEqual(["main:unused"]);
+  });
+
+  it("does not re-export default through export *", () => {
+    const dead = analyse({
+      "src/lib.ts": lib,
+      "src/barrel.ts": 'export * from "./lib.js";\n',
+      "src/main.ts": 'import d from "./barrel.js";\nexport const main = d;\n',
+    });
+    expect(names(dead)).toContain("default:unused");
+  });
+
+  it("leaves a name the barrel declares itself with the barrel", () => {
+    const dead = analyse({
+      "src/lib.ts": "export const a = 1;\n",
+      "src/barrel.ts": 'export const a = 2;\nexport * from "./lib.js";\n',
+      "src/main.ts": 'import { a } from "./barrel.js";\nexport const main = a;\n',
+    });
+    expect(dead.map((item) => `${item.file}:${item.name}`)).toEqual(["src/lib.ts:a", "src/main.ts:main"]);
+  });
+
+  it("counts a namespace import of the barrel by the properties read, and an escaping one as everything", () => {
+    const base = { "src/lib.ts": lib, "src/barrel.ts": 'export * from "./lib.js";\n' };
+    expect(names(analyse({ ...base, "src/main.ts": 'import * as all from "./barrel.js";\nexport const main = all.a;\n' }))).toEqual([
+      "b:unused",
+      "c:unused",
+      "default:unused",
+      "main:unused",
+    ]);
+    expect(names(analyse({ ...base, "src/main.ts": 'import * as all from "./barrel.js";\nexport const main = Object.keys(all);\n' }))).toEqual(["main:unused"]);
+  });
+
+  it("counts everything an entry-point barrel re-exports, since it is the public API", () => {
+    const dead = analyse({ "src/lib.ts": lib, "src/index.ts": 'export * from "./lib.js";\n' }, ["src/index.ts"]);
+    expect(dead).toEqual([]);
+  });
+
+  it("counts an entry-point barrel's star re-export through a second barrel", () => {
+    const dead = analyse({
+      "src/lib.ts": lib,
+      "src/inner.ts": 'export * from "./lib.js";\n',
+      "src/index.ts": 'export * from "./inner.js";\n',
+    }, ["src/index.ts"]);
+    expect(dead).toEqual([]);
+  });
+
+  it("reports a name that only tests import through the barrel as tests-only", () => {
+    const dead = analyse({
+      "src/lib.ts": lib,
+      "src/barrel.ts": 'export * from "./lib.js";\n',
+      "src/lib.test.ts": 'import { a } from "./barrel.js";\na;\n',
+    });
+    expect(names(dead)).toEqual(["a:tests-only", "b:unused", "c:unused", "default:unused"]);
+  });
+
+  it("lets production use win over a test import through the same barrel", () => {
+    const dead = analyse({
+      "src/lib.ts": "export const a = 1;\n",
+      "src/barrel.ts": 'export * from "./lib.js";\n',
+      "src/lib.test.ts": 'import { a } from "./barrel.js";\na;\n',
+      "src/main.ts": 'import { a } from "./barrel.js";\nexport const main = a;\n',
+    });
+    expect(names(dead)).toEqual(["main:unused"]);
+  });
+
+  it("settles on barrels that re-export each other, and on a barrel that re-exports itself", () => {
+    const dead = analyse({
+      "src/lib.ts": "export const a = 1;\nexport const b = 2;\n",
+      "src/one.ts": 'export * from "./two.js";\nexport * from "./lib.js";\nexport * from "./one.js";\n',
+      "src/two.ts": 'export * from "./one.js";\n',
+      "src/main.ts": 'import { a } from "./two.js";\nexport const main = a;\n',
+    });
+    expect(names(dead)).toEqual(["b:unused", "main:unused"]);
+  });
+
+  it("ignores an export * from a package, and keeps export * as ns conservative (everything counts as used)", () => {
+    const dead = analyse({
+      "src/lib.ts": "export const a = 1;\n",
+      "src/ext.ts": 'export * from "some-package";\n',
+      "src/ns.ts": 'export * as lib from "./lib.js";\n',
+    });
+    expect(dead).toEqual([]);
+  });
+});
+
+describe("named re-exports are not uses either", () => {
+  it("reports a name that a barrel re-exports by name when nothing imports the barrel", () => {
+    const dead = analyse({
+      "src/lib.ts": "export const a = 1;\nexport const b = 2;\n",
+      "src/barrel.ts": 'export { a } from "./lib.js";\n',
+    });
+    expect(names(dead)).toEqual(["a:unused", "b:unused"]);
+  });
+
+  it("credits only the re-exported name an importer takes from the barrel", () => {
+    const dead = analyse({
+      "src/lib.ts": "export const a = 1;\nexport const b = 2;\n",
+      "src/barrel.ts": 'export { a, b } from "./lib.js";\n',
+      "src/main.ts": 'import { a } from "./barrel.js";\nexport const main = a;\n',
+    });
+    expect(names(dead)).toEqual(["b:unused", "main:unused"]);
+  });
+
+  it("follows a renamed re-export, export { a as b } from, by the name the barrel exposes", () => {
+    const files = {
+      "src/lib.ts": "export const a = 1;\n",
+      "src/barrel.ts": 'export { a as renamed } from "./lib.js";\n',
+    };
+    expect(names(analyse(files))).toEqual(["a:unused"]);
+    expect(names(analyse({ ...files, "src/main.ts": 'import { renamed } from "./barrel.js";\nexport const main = renamed;\n' }))).toEqual(["main:unused"]);
+    expect(names(analyse({ ...files, "src/main.ts": 'import { a } from "./barrel.js";\nexport const main = a;\n' }))).toEqual(["a:unused", "main:unused"]);
+  });
+
+  it("follows a name through a chain of named and star barrels, and through cycles", () => {
+    const dead = analyse({
+      "src/lib.ts": "export const a = 1;\nexport const b = 2;\nexport const c = 3;\n",
+      "src/one.ts": 'export { a as alpha, b } from "./lib.js";\n',
+      "src/two.ts": 'export * from "./one.js";\nexport { b as beta } from "./one.js";\n',
+      "src/three.ts": 'export { alpha } from "./two.js";\nexport * from "./two.js";\n',
+      "src/loopA.ts": 'export { c } from "./loopB.js";\n',
+      "src/loopB.ts": 'export { c } from "./loopA.js";\n',
+      "src/main.ts": 'import { alpha, beta } from "./three.js";\nexport const main = [alpha, beta];\n',
+    });
+    expect(names(dead)).toEqual(["c:unused", "main:unused"]);
+  });
+
+  it("does not let a star re-export pass a name that a named re-export of the same barrel shadows", () => {
+    const dead = analyse({
+      "src/star.ts": "export const a = 1;\n",
+      "src/named.ts": "export const a = 2;\n",
+      "src/barrel.ts": 'export * from "./star.js";\nexport { a } from "./named.js";\n',
+      "src/main.ts": 'import { a } from "./barrel.js";\nexport const main = a;\n',
+    });
+    expect(dead.map((item) => `${item.file}:${item.name}`)).toEqual(["src/main.ts:main", "src/star.ts:a"]);
+  });
+
+  it("follows default re-exported by name, which export * never does", () => {
+    const dead = analyse({
+      "src/lib.ts": "export default function d() { return 1; }\n",
+      "src/barrel.ts": 'export { default } from "./lib.js";\n',
+      "src/main.ts": 'import d from "./barrel.js";\nexport const main = d;\n',
+    });
+    expect(names(dead)).toEqual(["main:unused"]);
+    expect(names(analyse({ "src/lib.ts": "export default function d() { return 1; }\n", "src/barrel.ts": 'export { default } from "./lib.js";\n' }))).toEqual(["default:unused"]);
+  });
+
+  it("counts a namespace import of a named-re-export barrel by the properties read, and an escaping one as everything", () => {
+    const base = { "src/lib.ts": "export const a = 1;\nexport const b = 2;\n", "src/barrel.ts": 'export { a, b } from "./lib.js";\n' };
+    expect(names(analyse({ ...base, "src/main.ts": 'import * as all from "./barrel.js";\nexport const main = all.a;\n' }))).toEqual(["b:unused", "main:unused"]);
+    expect(names(analyse({ ...base, "src/main.ts": 'import * as all from "./barrel.js";\nexport const main = Object.keys(all);\n' }))).toEqual(["main:unused"]);
+  });
+
+  it("counts a named re-export from an entry-point barrel, directly or through another barrel", () => {
+    expect(analyse({ "src/lib.ts": "export const a = 1;\n", "src/index.ts": 'export { a } from "./lib.js";\n' }, ["src/index.ts"])).toEqual([]);
+    expect(
+      analyse(
+        {
+          "src/lib.ts": "export const a = 1;\n",
+          "src/inner.ts": 'export { a as b } from "./lib.js";\n',
+          "src/index.ts": 'export * from "./inner.js";\n',
+        },
+        ["src/index.ts"],
+      ),
+    ).toEqual([]);
+  });
+
+  it("reports a name that only tests import through a named re-export as tests-only", () => {
+    const dead = analyse({
+      "src/lib.ts": "export const a = 1;\n",
+      "src/barrel.ts": 'export { a } from "./lib.js";\n',
+      "src/lib.test.ts": 'import { a } from "./barrel.js";\na;\n',
+    });
+    expect(names(dead)).toEqual(["a:tests-only"]);
+  });
+
+  it("ignores a named re-export from a package that is not analysed", () => {
+    expect(analyse({ "src/barrel.ts": 'export { thing } from "some-package";\n' })).toEqual([]);
+  });
+});
+
+describe("command-only exports (named in registerCommand, imported by nothing)", () => {
+  const lib = "export function runScan() {}\nexport function other() {}\n";
+
+  it("reports a name registered as a command in another file as command-only, not unused and not used", () => {
+    const dead = analyse({ "src/lib.ts": lib, "src/extension.ts": 'registerCommand("runScan", () => 0);\n' });
+    expect(names(dead)).toEqual(["runScan:command-only", "other:unused"]);
+  });
+
+  it("matches the vscode.commands.registerCommand form and a template literal without substitutions", () => {
+    const dead = analyse({
+      "src/lib.ts": lib,
+      "src/extension.ts": 'vscode.commands.registerCommand("runScan", () => 0);\nregisterCommand(`other`, () => 0);\n',
+    });
+    expect(names(dead)).toEqual(["runScan:command-only", "other:command-only"]);
+  });
+
+  it("does not credit anything when the first argument is not a plain string", () => {
+    const dead = analyse({
+      "src/lib.ts": lib,
+      "src/extension.ts": 'const id = "runScan";\nregisterCommand(id, () => 0);\nregisterCommand();\nregisterCommand(`x${id}`, 0);\nregistry["registerCommand"]("other", 0);\n',
+    });
+    expect(names(dead)).toEqual(["runScan:unused", "other:unused"]);
+  });
+
+  it("is not used when something also imports it: real use wins", () => {
+    const dead = analyse({
+      "src/lib.ts": lib,
+      "src/extension.ts": 'import { runScan } from "./lib.js";\nregisterCommand("runScan", runScan);\n',
+    });
+    expect(names(dead)).toEqual(["other:unused"]);
+  });
+
+  it("does not count a registration in the file that declares the export, or in a test file", () => {
+    const dead = analyse({
+      "src/lib.ts": 'export function runScan() {}\nregisterCommand("runScan", runScan);\n',
+      "src/lib.test.ts": 'registerCommand("other", 0);\n',
+      "src/more.ts": "export function other() {}\n",
+    });
+    expect(names(dead)).toEqual(["runScan:own-file-only", "other:unused"]);
+  });
+
+  it("takes precedence over tests-only, because a registered command needs a human to confirm it", () => {
+    const dead = analyse({
+      "src/lib.ts": lib,
+      "src/lib.test.ts": 'import { runScan } from "./lib.js";\nrunScan();\n',
+      "src/extension.ts": 'registerCommand("runScan", () => 0);\n',
+    });
+    expect(names(dead)).toEqual(["runScan:command-only", "other:unused"]);
+  });
+
+  it("is switched off by an empty list, and can use other call names", () => {
+    const files = { "src/lib.ts": lib, "src/extension.ts": 'registerCommand("runScan", 0);\nregisterEditorAction("other", 0);\n' };
+    const run = (commandCalls: string[]): string[] =>
+      names(analyzeExports(ts, Object.entries(files).map(([filePath, text]) => ({ path: filePath, text })), { isSource: (f) => f.startsWith("src/"), commandCalls }));
+    expect(run([])).toEqual(["runScan:unused", "other:unused"]);
+    expect(run(["registerEditorAction"])).toEqual(["runScan:unused", "other:command-only"]);
+    expect(run(["registerCommand", "registerEditorAction"])).toEqual(["runScan:command-only", "other:command-only"]);
+  });
+
+  it("is reported by findDeadExports on disk, and the option reaches it", () => {
+    const root = makeProject({ "src/lib.ts": lib, "src/extension.ts": 'registerCommand("runScan", () => 0);\n' });
+    expect(names(findDeadExports(root, { entryPoints: ["src/extension.ts"] }))).toEqual(["runScan:command-only", "other:unused"]);
+    expect(names(findDeadExports(root, { entryPoints: ["src/extension.ts"], commandCalls: [] }))).toEqual(["runScan:unused", "other:unused"]);
+  });
+});
+
 describe("JSX files", () => {
   it("parses .tsx and .jsx", () => {
     const dead = analyse({
@@ -291,8 +572,8 @@ describe("findDeadExports on disk", () => {
     expect(dead).toEqual([{ file: "src/used.ts", name: "stale", line: 2, category: "tests-only" }]);
   });
 
-  it("without an entry point the barrel's own re-export is not a declaration, so only the unused name remains", () => {
-    expect(names(findDeadExports(project()))).toEqual(["stale:tests-only"]);
+  it("without an entry point the barrel's named re-export is not a use, so the re-exported name is reported too", () => {
+    expect(names(findDeadExports(project()))).toEqual(["used:unused", "stale:tests-only"]);
   });
 
   it("accepts custom source directories with trailing slashes", () => {

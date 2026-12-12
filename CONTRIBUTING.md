@@ -22,8 +22,8 @@ Working on this repository needs Node.js 22.22.2 or newer on the 22 line, or 24.
 | `src/gitIndex.ts` | Staged files and their contents, read from git's index in bounded batches. |
 | `src/sourceDirs.ts` | Resolves and validates `--src` for `dead-exports` and `ratchet`. |
 | `src/typescript.ts` | Loads the optional TypeScript peer dependency, project copy first. |
-| `src/secrets/` | `patterns.ts` (the shapes), `read.ts` (text or binary, decoding), `scan.ts` (pure `scanText` plus file selection). |
-| `src/deadExports/` | `resolve.ts` (specifier to file), `facts.ts` (per-file exports and references), `analyze.ts` (cross-file classification). |
+| `src/secrets/` | `patterns.ts` (the line shapes), `privateKey.ts` (a private key is a block, not a header), `waivers.ts` (the `guardrails:allow` and `secret-scan: allow <reason>` comments), `read.ts` (text or binary, decoding), `scan.ts` (pure `scanText` plus file selection). |
+| `src/deadExports/` | `resolve.ts` (specifier to file), `facts.ts` (per-file exports, references, `export *` edges and command registrations), `analyze.ts` (cross-file classification, following `export *` barrels). |
 | `src/audit/audit.ts` | Runs and interprets `npm audit --json`. The runner is injected. |
 | `src/ratchet/` | `measure.ts` (smell counts) and `baseline.ts` (read, write, compare). |
 

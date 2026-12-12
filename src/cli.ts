@@ -11,6 +11,7 @@ import { parseArgs } from "node:util";
 import { advisoriesAtOrAbove, auditDependencies, SEVERITIES } from "./audit/audit.js";
 import type { AuditEntry, AuditRunner, Severity } from "./audit/audit.js";
 import { findDeadExports } from "./deadExports/analyze.js";
+import type { DeadExport } from "./deadExports/analyze.js";
 import { compareToBaseline, readBaseline, writeBaseline } from "./ratchet/baseline.js";
 import type { Comparison } from "./ratchet/baseline.js";
 import { measureProject, RULES } from "./ratchet/measure.js";
@@ -50,7 +51,12 @@ dead-exports:
   --src <dir>    Directory whose exports are examined; repeatable (default: src; "." is
                  the whole root). Must exist and contain TypeScript or JavaScript.
   --entry <file> Public entry point whose exports are exempt; repeatable.
-  --fail         Exit 1 when any export is unused.
+  --command-call <name>  Call that registers an editor command, such as registerCommand;
+                 repeatable (default: registerCommand). An export that nothing imports but
+                 whose name is the first string argument of such a call in another file is
+                 listed as "command-only": not dead, not counted as used, for you to review.
+  --no-command-calls  Do not look for command registrations.
+  --fail         Exit 1 when any export is unused. Command-only exports do not fail it.
 
 audit:
   --production   Ignore devDependencies.
@@ -62,6 +68,8 @@ ratchet:
                           root). Must exist and contain TypeScript or JavaScript.
   --baseline <file>       Baseline file (default: .guardrails-baseline.json).
   --max-function-lines <n>  Longest allowed function (default: 100).
+  --long-function-dir <dir>  Count long functions only under this directory; repeatable
+                          (default: every measured file). Must exist and hold measured files.
   --update                Write the baseline when nothing regressed, or when none exists.
 
 Exit codes: 0 ok, 1 problems found, 2 the command could not run.
@@ -79,6 +87,9 @@ const OPTIONS = {
   "fail-on": { type: "string" },
   baseline: { type: "string" },
   "max-function-lines": { type: "string" },
+  "long-function-dir": { type: "string", multiple: true },
+  "command-call": { type: "string", multiple: true },
+  "no-command-calls": { type: "boolean" },
   update: { type: "boolean" },
 } as const;
 
@@ -108,17 +119,31 @@ function runSecrets(root: string, flags: Flags, io: Output): ExitCodeValue {
   return result.findings.length > 0 ? ExitCode.Findings : ExitCode.Ok;
 }
 
+/** The command-registering calls to look for: `--command-call` values, none with `--no-command-calls`, else the default. */
+function commandCalls(flags: Flags): { commandCalls: string[] } | Record<string, never> {
+  if (flags["no-command-calls"] === true) return { commandCalls: [] };
+  return flags["command-call"] ? { commandCalls: flags["command-call"] } : {};
+}
+
+function printDeadExports(dead: readonly DeadExport[], io: Output): void {
+  const commandOnly = dead.filter((item) => item.category === "command-only");
+  const rest = dead.filter((item) => item.category !== "command-only");
+  for (const item of rest) io.out(`${item.file}:${String(item.line)}  ${item.name}  ${item.category}\n`);
+  io.out(`${plural(rest.length, "dead export")}.\n`);
+  if (commandOnly.length === 0) return;
+  io.out("\nCommand-only, for review (nothing imports these; each is named in a command registration, so they are not counted as dead or as used):\n");
+  for (const item of commandOnly) io.out(`${item.file}:${String(item.line)}  ${item.name}\n`);
+  io.out(`${plural(commandOnly.length, "command-only export")}.\n`);
+}
+
 function runDeadExports(root: string, flags: Flags, io: Output): ExitCodeValue {
   const dead = findDeadExports(root, {
     ...(flags.src ? { srcDirs: flags.src } : {}),
     ...(flags.entry ? { entryPoints: flags.entry } : {}),
+    ...commandCalls(flags),
   });
-  if (flags.json === true) {
-    io.out(`${JSON.stringify(dead, null, 2)}\n`);
-  } else {
-    for (const item of dead) io.out(`${item.file}:${String(item.line)}  ${item.name}  ${item.category}\n`);
-    io.out(`${plural(dead.length, "dead export")}.\n`);
-  }
+  if (flags.json === true) io.out(`${JSON.stringify(dead, null, 2)}\n`);
+  else printDeadExports(dead, io);
   const unused = dead.some((item) => item.category === "unused");
   return flags.fail === true && unused ? ExitCode.Findings : ExitCode.Ok;
 }
@@ -179,6 +204,7 @@ function runRatchet(root: string, flags: Flags, io: Output): ExitCodeValue {
   }
   const report = measureProject(root, {
     ...(flags.src ? { srcDirs: flags.src } : {}),
+    ...(flags["long-function-dir"] ? { longFunctionDirs: flags["long-function-dir"] } : {}),
     ...(maxFunctionLines === undefined ? {} : { maxFunctionLines }),
   });
   const baselineFile = path.resolve(root, flags.baseline ?? ".guardrails-baseline.json");

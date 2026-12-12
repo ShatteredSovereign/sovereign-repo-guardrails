@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { CallExpression, Node, SourceFile } from "typescript";
 import { listFiles, toPosix } from "../files.js";
-import { requireSourceFiles, resolveSourceDirs } from "../sourceDirs.js";
+import { isUnder, requireSourceFiles, resolveSourceDirs } from "../sourceDirs.js";
 import { loadTypeScript } from "../typescript.js";
 import type { TypeScriptApi } from "../typescript.js";
 
@@ -33,10 +33,19 @@ export interface SmellReport {
 export interface MeasureOptions {
   /** A function longer than this many lines is a smell. Default: 100. */
   maxFunctionLines?: number;
+  /** Count `longFunction` at all. Default: true. {@link measureProject} sets it per file from `longFunctionDirs`. */
+  countLongFunctions?: boolean;
 }
 
 const PROCESS_CALLS: ReadonlySet<string> = new Set(["exec", "execSync", "execFile", "execFileSync", "spawn", "spawnSync"]);
 const PROCESS_MODULES: ReadonlySet<string> = new Set(["child_process", "childProcess", "cp"]);
+
+/**
+ * Ways of injecting text into a page, matched inside template-literal text, where an
+ * HTML page or its script is usually written: `innerHTML =`, `insertAdjacentHTML(`, and
+ * `eval(` or `new Function(` in the page's own script. Each match is one `dangerousCall`.
+ */
+const PAGE_SINKS: readonly RegExp[] = [/innerHTML\s*=/g, /insertAdjacentHTML\s*\(/g, /\beval\s*\(/g, /new\s+Function\s*\(/g];
 
 /** A zeroed {@link Counts}. */
 function emptyCounts(): Counts {
@@ -48,6 +57,7 @@ interface Context {
   source: SourceFile;
   counts: Counts;
   maxLines: number;
+  countLongFunctions: boolean;
 }
 
 function isFunction(ts: TypeScriptApi, node: Node): boolean {
@@ -86,9 +96,21 @@ function countCall(ctx: Context, node: CallExpression): void {
 }
 
 function countFunctionLength(ctx: Context, node: Node): void {
+  if (!ctx.countLongFunctions) return;
   const start = ctx.source.getLineAndCharacterOfPosition(node.getStart(ctx.source)).line;
   const end = ctx.source.getLineAndCharacterOfPosition(node.end).line;
   if (end - start + 1 > ctx.maxLines) ctx.counts.longFunction += 1;
+}
+
+function isTemplatePart(ts: TypeScriptApi, node: Node): node is Node & { text: string } {
+  return (
+    ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)
+  );
+}
+
+/** Count the page-injection sinks written in one piece of template text. */
+function countPageSinks(ctx: Context, text: string): void {
+  for (const sink of PAGE_SINKS) ctx.counts.dangerousCall += text.match(sink)?.length ?? 0;
 }
 
 function visit(ctx: Context, node: Node): void {
@@ -96,6 +118,7 @@ function visit(ctx: Context, node: Node): void {
   if (ts.isCatchClause(node) && node.block.statements.length === 0) counts.emptyCatch += 1;
   if (ts.isCallExpression(node)) countCall(ctx, node);
   if (ts.isNewExpression(node) && isNamed(ts, node.expression, "Function")) counts.dangerousCall += 1;
+  if (isTemplatePart(ts, node)) countPageSinks(ctx, node.text);
   if (isFunction(ts, node)) countFunctionLength(ctx, node);
   ts.forEachChild(node, (child) => { visit(ctx, child); });
 }
@@ -105,8 +128,12 @@ function visit(ctx: Context, node: Node): void {
  *
  * - `emptyCatch`: a `catch` block with no statements. A comment inside does not make it non-empty.
  * - `requireInFunction`: a `require(...)` call inside a function body rather than at module level.
- * - `longFunction`: a function, method or arrow function longer than `maxFunctionLines`.
- * - `dangerousCall`: `eval`, `new Function`, or a `child_process` launch (`exec`, `spawn` and variants).
+ * - `longFunction`: a function, method or arrow function longer than `maxFunctionLines`
+ *   (not counted when `countLongFunctions` is false).
+ * - `dangerousCall`: `eval`, `new Function`, a `child_process` launch (`exec`, `execSync`,
+ *   `execFile`, `execFileSync`, `spawn`, `spawnSync`), or a page-injection sink written inside a
+ *   template literal: `innerHTML =`, `insertAdjacentHTML(`, `eval(` or `new Function(`. Each
+ *   occurrence counts once; a sink in a comment or an ordinary string is not seen.
  *
  * @param ts - The TypeScript compiler API.
  * @param file - File name, used to choose the parser mode.
@@ -117,7 +144,7 @@ export function measureText(ts: TypeScriptApi, file: string, text: string, optio
   const extension = path.extname(file);
   const kind = extension === ".tsx" ? ts.ScriptKind.TSX : extension === ".jsx" ? ts.ScriptKind.JSX : undefined;
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
-  const ctx: Context = { ts, source, counts: emptyCounts(), maxLines: options.maxFunctionLines ?? 100 };
+  const ctx: Context = { ts, source, counts: emptyCounts(), maxLines: options.maxFunctionLines ?? 100, countLongFunctions: options.countLongFunctions ?? true };
   visit(ctx, source);
   return ctx.counts;
 }
@@ -126,6 +153,12 @@ export function measureText(ts: TypeScriptApi, file: string, text: string, optio
 export interface ProjectOptions extends MeasureOptions {
   /** Directories (relative to the root) to measure; `.` is the whole root. Default: `["src"]`. */
   srcDirs?: readonly string[];
+  /**
+   * Directories (relative to the root) in which `longFunction` is counted; functions in other
+   * measured files are not counted. Default: every measured file. Each directory must exist and
+   * hold at least one measured file, so a typo cannot make the count silently zero.
+   */
+  longFunctionDirs?: readonly string[];
 }
 
 const MEASURED_EXTENSIONS: ReadonlySet<string> = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"]);
@@ -141,6 +174,7 @@ const MEASURED_EXTENSIONS: ReadonlySet<string> = new Set([".ts", ".tsx", ".mts",
 export function measureProject(root: string, options: ProjectOptions = {}): SmellReport {
   const ts = loadTypeScript([root]);
   const report: SmellReport = { totals: emptyCounts(), files: {} };
+  const longDirs = options.longFunctionDirs === undefined ? undefined : resolveSourceDirs(root, options.longFunctionDirs, []);
   const seen = new Set<string>();
   for (const dir of resolveSourceDirs(root, options.srcDirs, ["src"])) {
     const files = listFiles(root, path.join(root, dir), { extensions: MEASURED_EXTENSIONS }).filter((file) => !file.endsWith(".d.ts"));
@@ -148,10 +182,17 @@ export function measureProject(root: string, options: ProjectOptions = {}): Smel
     for (const file of files) {
       if (seen.has(file)) continue;
       seen.add(file);
-      const counts = measureText(ts, file, readFileSync(path.join(root, file), "utf8"), options);
+      const countLongFunctions = longDirs === undefined || longDirs.some((dir) => isUnder(dir, toPosix(file)));
+      const counts = measureText(ts, file, readFileSync(path.join(root, file), "utf8"), { ...options, countLongFunctions });
       if (RULES.every((rule) => counts[rule] === 0)) continue;
       report.files[toPosix(file)] = counts;
       for (const rule of RULES) report.totals[rule] += counts[rule];
+    }
+  }
+  for (const dir of longDirs ?? []) {
+    // The root, "", cannot get here: a root with no measured file already failed for its source directory.
+    if (![...seen].some((file) => isUnder(dir, toPosix(file)))) {
+      throw new Error(`No measured file under long-function directory: ${dir}`);
     }
   }
   return report;
