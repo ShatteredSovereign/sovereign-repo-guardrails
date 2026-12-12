@@ -171,8 +171,8 @@ describe("export forms that are reported", () => {
     expect(analyse({ "src/a.ts": "const a = 1;\nfunction b() {}\nclass C {}\nexport declare const d: number;\n" }).map((i) => i.name)).toEqual(["d"]);
   });
 
-  it("skips an exported namespace and an import-equals declaration, but reports namespace members under their own names (a documented gap)", () => {
-    expect(analyse({ "src/a.ts": "export namespace N { export const x = 1; }\nexport import fs = require(\"fs\");\nexport const kept = 1;\n" }).map((i) => i.name)).toEqual(["x", "kept"]);
+  it("skips an exported namespace and an import-equals declaration, and does not report the members of a namespace as exports of the file", () => {
+    expect(analyse({ "src/a.ts": "export namespace N { export const x = 1; }\nexport import fs = require(\"fs\");\nexport const kept = 1;\n" }).map((i) => i.name)).toEqual(["kept"]);
   });
 
   it("records nothing for a nameless export the parser recovers from (invalid syntax)", () => {

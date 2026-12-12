@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed
+
+- **Members of an exported namespace are no longer reported as exports of the file (changes results).** `export namespace NS { export interface Props {} }` and `export declare namespace NS { … }` made `Props` look like a top-level export named `Props`, which nothing imports by that name, so every namespace member was reported (`own-file-only` in 0.2.0, `unused` once 0.2.1 resolved scopes, and `unused` fails `--fail`). Only a declaration at the top level of a file is an export now; the namespace is still used through `NS.Props`. Found by running the tool on zod, where 31 members were wrongly reported.
+- **`import("./x").then(callback)` no longer reads an export called `then` (changes results).** A member read straight off the promise is a Promise member. `.then((m) => m.a)` credits `a`, `.then(({ a }) => …)` credits `a`, and a callback that is passed by name, returns a function, is a rest parameter or an array pattern credits everything; `.catch` and `.finally` credit everything. Before, every export of a module loaded like this (the usual `lazy: () => import("./route").then(convert)` route pattern) was reported `unused`, and `--fail` failed the build. Found by running the tool on bulletproof-react.
+
 ## [0.2.1] - not yet released
 
 Not published or tagged; the date is set when it is. `dead-exports` now resolves names through lexical scopes, so it no longer over-credits exports. **It changes results on existing code, always toward more findings**: names that were wrongly counted as used are now reported. Nothing else changes: no new option, no change to the library's exports, the CLI, `--json` or exit codes.

@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import type { BinaryExpression, Expression, Identifier, Node, ObjectBindingPattern, ObjectLiteralExpression, SignatureDeclaration, VariableDeclaration } from "typescript";
+import type { BinaryExpression, Expression, Identifier, Node, ObjectBindingPattern, ObjectLiteralExpression, ParameterDeclaration, PropertyAccessExpression, SignatureDeclaration, VariableDeclaration } from "typescript";
 import type { TypeScriptApi } from "../typescript.js";
 
 /** `*` in a list of names: the use cannot be narrowed, so every export counts as used. */
@@ -87,6 +87,32 @@ function isDestructuringAssignment(ts: TypeScriptApi, parent: Node, used: Node):
   );
 }
 
+/** `import("./x")` itself: a promise of the module, not the module. */
+function isDynamicImport(ts: TypeScriptApi, node: Node): boolean {
+  return ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword;
+}
+
+/** The first parameter of the inline callback in `promise.then(callback)`, when there is one. */
+function thenCallbackParameter(ts: TypeScriptApi, access: PropertyAccessExpression): ParameterDeclaration | undefined {
+  const call = access.parent;
+  const callback = access.name.text === "then" && ts.isCallExpression(call) && call.expression === access ? call.arguments[0] : undefined;
+  return callback && (ts.isArrowFunction(callback) || ts.isFunctionExpression(callback)) ? callback.parameters[0] : undefined;
+}
+
+/**
+ * A member read straight off `import("./x")` is a Promise member, not an export. `.then(callback)` hands the
+ * module to the callback's first parameter, so that parameter is the module: a plain name is an alias and an
+ * object pattern takes its keys. Any other callback, `.catch`, `.finally`, a rest parameter and the like
+ * cannot be followed, so they take everything.
+ */
+function fromPromiseMember(ts: TypeScriptApi, parent: Node, used: Node): ModuleUse | undefined {
+  if (!isDynamicImport(ts, used) || !ts.isPropertyAccessExpression(parent) || parent.expression !== used) return undefined;
+  const first = thenCallbackParameter(ts, parent);
+  if (!first || first.dotDotDotToken) return { names: [ALL] };
+  if (ts.isIdentifier(first.name)) return { alias: first.name };
+  return { names: ts.isObjectBindingPattern(first.name) ? patternNames(ts, first.name) : [ALL] };
+}
+
 /**
  * What using `used`, an expression whose value is a module, takes from it.
  *
@@ -104,5 +130,5 @@ export function describeUse(ts: TypeScriptApi, used: Node): ModuleUse {
   if (ts.isVariableDeclaration(parent) && parent.initializer === used) return fromDeclaration(ts, parent);
   if (ts.isArrowFunction(parent) && parent.body === used) return { returnedFrom: parent };
   if (ts.isReturnStatement(parent)) return fromReturn(ts, parent);
-  return fromAccess(ts, parent, used) ?? { names: isDestructuringAssignment(ts, parent, used) ? assignmentNames(ts, parent.left) : [ALL] };
+  return fromPromiseMember(ts, parent, used) ?? fromAccess(ts, parent, used) ?? { names: isDestructuringAssignment(ts, parent, used) ? assignmentNames(ts, parent.left) : [ALL] };
 }

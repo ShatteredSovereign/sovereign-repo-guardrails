@@ -127,7 +127,9 @@ function isNamedDeclaration(ctx: Context, node: Node): node is Node & { name?: I
 /** Record the names an `export`-modified declaration exports. */
 function collectDeclaredExports(ctx: Context, node: Node): void {
   const { ts } = ctx;
-  if (!hasModifier(ctx, node, ts.SyntaxKind.ExportKeyword)) return;
+  // Only a top-level declaration is an export of the file. An `export` inside a namespace body (or an ambient
+  // `declare module` block) names a member of that namespace, reached as `NS.member`, never the file's own export.
+  if (!hasModifier(ctx, node, ts.SyntaxKind.ExportKeyword) || !ts.isSourceFile(node.parent)) return;
   if (hasModifier(ctx, node, ts.SyntaxKind.DefaultKeyword)) {
     addExport(ctx, "default", "default", node);
   } else if (ts.isVariableStatement(node)) {
