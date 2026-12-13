@@ -36,6 +36,7 @@ Commands:
   dead-exports   List exports that no production code uses. Needs TypeScript.
   audit          Run npm audit for every package-lock.json and summarise it.
   ratchet        Fail when smell counts rise above a baseline. Needs TypeScript.
+  feedback       Report a bug or request a feature (opens a pre-filled GitHub issue).
   help           Show this message.
 
 Options for every command:

@@ -46,3 +46,15 @@ export type { Counts, MeasureOptions, ProjectOptions, Rule, SmellReport } from "
 
 export { loadTypeScript } from "./typescript.js";
 export type { TypeScriptApi } from "./typescript.js";
+
+export { buildFeedbackReport, detectContext, feedbackUrl, redactText } from "./feedback.js";
+export type {
+  FeedbackContext,
+  FeedbackField,
+  FeedbackInput,
+  FeedbackKind,
+  FeedbackLink,
+  FeedbackReport,
+  FeedbackUrlOptions,
+  RedactOptions,
+} from "./feedback.js";

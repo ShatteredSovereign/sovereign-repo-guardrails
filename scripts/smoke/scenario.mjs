@@ -88,6 +88,20 @@ write(repo, { "untracked.ts": `export const t = "${fake.github}";\n` });
 
 const checks = [
   [
+    "feedback: prints a pre-filled issue link, sends nothing and removes secrets",
+    () => {
+      const r = spawnSync(bin, ["feedback", "--bug", "--title", "Smoke", "--message", "Smoke test report", "--error", `failed with ${fake.openai}`, "--no-open"], {
+        encoding: "utf8",
+        input: "",
+        shell: process.platform === "win32",
+      });
+      assert.equal(r.status, 0, r.stderr);
+      assert.match(r.stdout, /https:\/\/github\.com\/ShatteredSovereign\/sovereign-repo-guardrails\/issues\/new\?template=bug_report\.yml&title=Smoke/);
+      assert.match(r.stdout, /nothing has been sent/);
+      assert.ok(!r.stdout.includes(fake.openai), "the key must not be in the draft");
+    },
+  ],
+  [
     "help prints usage and exits 0",
     () => {
       const r = cli(repo, "help");

@@ -18,6 +18,8 @@ Working on this repository needs Node.js 22.22.2 or newer on the 22 line, or 24.
 | `src/index.ts` | The public entry point for library use. |
 | `src/bin.ts` | The executable: wires `run` to the process. No logic; excluded from coverage. |
 | `src/cli.ts` | Argument parsing, output formatting and exit codes. `run(argv, io, dependencies)` never touches the process directly. |
+| `src/feedback.ts` | Redaction, report building and the pre-filled issue link. Pure; no network. Its field ids must match `.github/ISSUE_TEMPLATE/*.yml` (a test checks this). |
+| `src/feedbackCli.ts`, `src/feedbackSystem.ts` | The `feedback` command: flags and questions, then browser, `gh` and terminal glue. `bin.ts` hands `feedback` to it before `run`. |
 | `src/files.ts` | File discovery: directory walk and `git ls-files`. |
 | `src/gitIndex.ts` | Staged files and their contents, read from git's index in bounded batches. |
 | `src/sourceDirs.ts` | Resolves and validates `--src` for `dead-exports` and `ratchet`. |
