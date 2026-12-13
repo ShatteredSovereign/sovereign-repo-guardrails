@@ -90,10 +90,12 @@ const checks = [
   [
     "feedback: prints a pre-filled issue link, sends nothing and removes secrets",
     () => {
-      const r = spawnSync(bin, ["feedback", "--bug", "--title", "Smoke", "--message", "Smoke test report", "--error", `failed with ${fake.openai}`, "--no-open"], {
+      // Run the installed script with node directly: through the Windows .cmd shim a shell
+      // would split an argument that contains a space.
+      const script = join(process.cwd(), "node_modules", "sovereign-repo-guardrails", "dist", "bin.js");
+      const r = spawnSync(process.execPath, [script, "feedback", "--bug", "--title", "Smoke", "--message", "Smoke test report", "--error", `failed with ${fake.openai}`, "--no-open"], {
         encoding: "utf8",
         input: "",
-        shell: process.platform === "win32",
       });
       assert.equal(r.status, 0, r.stderr);
       assert.match(r.stdout, /https:\/\/github\.com\/ShatteredSovereign\/sovereign-repo-guardrails\/issues\/new\?template=bug_report\.yml&title=Smoke/);
