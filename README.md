@@ -150,6 +150,18 @@ The baseline is a small JSON file you commit. `--update` writes it when no count
 
 A `--src` directory that does not exist, lies outside the root, or holds no TypeScript or JavaScript file is an error (exit `2`), never a pass: a typo must not make a check look at nothing. That includes the default `src` in a project that has none.
 
+## Report a bug or request a feature
+
+```sh
+npx sovereign-repo-guardrails feedback
+```
+
+It asks what went wrong (or what you would like), drafts the issue with your package, Node.js and operating system versions, and opens a pre-filled GitHub issue. You read it, edit it and submit it from your own GitHub account. The tool sends nothing itself: no telemetry, no server and no token.
+
+Before the draft is shown, home-directory paths, API keys and tokens, e-mail addresses and environment-variable values are removed. That is pattern matching, so it can miss an unusual secret: read the draft before you submit it.
+
+Useful options: `--bug` or `--feature`, `--title`, `--message`, `--error-file <path>` (attach a log), `--out <path>` (save the full text), `--no-open` (print the link only) and `--help`. It is separate from the four checks above, so it ignores `--root` and `--json`. In code, `buildFeedbackReport()` and `feedbackUrl()` do the same job and return the link without opening anything.
+
 ## Library use
 
 The commands are also exported as functions: `scanSecrets`, `scanText`, `findDeadExports`, `analyzeExports`, `auditDependencies`, `parseAuditOutput`, `measureProject`, `measureText`, `compareToBaseline`, `readBaseline`, `writeBaseline`, and `run` (the whole CLI, with output injected). Every export has TSDoc.

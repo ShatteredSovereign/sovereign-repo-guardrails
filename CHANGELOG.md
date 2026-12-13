@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+
+- `npx sovereign-repo-guardrails feedback`: drafts a bug report or feature request, with versions attached and home paths, keys, tokens, e-mail addresses and environment values removed, and opens a pre-filled GitHub issue for the user to review and submit. It sends nothing itself. The same is available in code as `buildFeedbackReport()`, `feedbackUrl()` and `redactText()`. The issue forms gained a link to it and an optional version field on feature requests.
+
 ### Fixed
 
 - **Members of an exported namespace are no longer reported as exports of the file (changes results).** `export namespace NS { export interface Props {} }` and `export declare namespace NS { … }` made `Props` look like a top-level export named `Props`, which nothing imports by that name, so every namespace member was reported (`own-file-only` in 0.2.0, `unused` once 0.2.1 resolved scopes, and `unused` fails `--fail`). Only a declaration at the top level of a file is an export now; the namespace is still used through `NS.Props`. Found by running the tool on zod, where 31 members were wrongly reported.
