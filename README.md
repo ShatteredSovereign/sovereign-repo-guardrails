@@ -11,6 +11,28 @@ Small command-line checks that keep a JavaScript or TypeScript repository honest
 
 Every command exits `0` when it passes, `1` when it found a problem and `2` when it could not run (including a `--root` that does not exist), so each fits in a CI step.
 
+![Terminal recording: a git pre-commit hook runs sovereign-repo-guardrails secrets --staged, blocks a commit that stages a fake AWS example key and reports the file, line and kind without printing the key; then ratchet fails because an empty catch block count rose from 0 to 1.](docs/demo.gif)
+
+*Recorded from a real run in a throwaway repository. The key is AWS's published example key, not a credential. The `# exit` lines are annotations; everything else is real command output.*
+
+## Quickstart
+
+Requires Node 22.12 or newer.
+
+```sh
+# 1. Install (not on npm yet, so install from Git)
+npm install --save-dev github:ShatteredSovereign/sovereign-repo-guardrails
+
+# 2. Scan what is staged, once, by hand
+npx sovereign-repo-guardrails secrets --staged
+
+# 3. Block commits that contain a secret (plain git hook)
+printf '#!/bin/sh\nexec npx --no-install sovereign-repo-guardrails secrets --staged\n' > .git/hooks/pre-commit
+chmod +x .git/hooks/pre-commit
+```
+
+`secrets --staged` exits `1` on a finding, which makes git abort the commit. A fresh clone has no hook, and `git commit --no-verify` skips it, so also run `npx sovereign-repo-guardrails secrets` in CI. Snippets for husky, lefthook and pre-commit are [below](#stop-a-secret-before-it-is-committed). On npm 11 you may see an `install-scripts` warning about the package's `prepare` (build) step; the install still completes.
+
 ## Install
 
 Not published to npm yet. Until it is, install from Git:
