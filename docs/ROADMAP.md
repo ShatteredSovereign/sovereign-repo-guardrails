@@ -1,6 +1,6 @@
 # Roadmap
 
-A working note for the next change, not a product promise. The package is at version `0.2.1`, unpublished and untagged; the changelog's 0.1.0, 0.2.0 and 0.2.1 sections are all still "not yet released".
+A working note for the next change, not a product promise. The package is at version `0.2.2`, published on npm; the [v0.2.2 GitHub Release](https://github.com/ShatteredSovereign/sovereign-repo-guardrails/releases/tag/v0.2.2) is tagged on the commit that shipped it. Version 0.2.1 was published to npm on 2026-12-21, and 0.2.0 was never published on its own; their changelog headings still say "not yet released".
 
 ## Architecture
 
@@ -39,7 +39,8 @@ None of these is started.
 
 - Report suppressed `guardrails:allow` lines (count or list, without printing the secret).
 - A config file, so flags do not have to be repeated in CI and hooks.
-- SARIF output, for GitHub code scanning.
+- SARIF output for `dead-exports` and `audit` (`secrets` and `ratchet` have `--format sarif`).
+- A published pre-commit hook revision: `.pre-commit-hooks.yaml` ships from the next release on.
 - URL-credential and basic-auth patterns (`https://user:pass@host`, `Authorization: Basic …`).
 - `--entry` existence validation (a typo should exit 2, like `--src`).
 - Read `package.json` `exports` and common path aliases in `dead-exports`.
@@ -47,12 +48,12 @@ None of these is started.
 - History scanning: not built here; gitleaks is the tool for that, as the README says.
 - UTF-16 without a BOM, and UTF-32: expensive and rare; only if a real miss shows up.
 - This repository's `guard` script does not run `audit` or `ratchet` on itself; the README says so.
-- Version bump, tag, release and npm publish, when a release is decided.
+- Version bump, tag, release and npm publish of the next version, when a release is decided.
 
 ## Suggested order
 
 1. `--entry` validation, mirroring `--src`. It is small and closes a silent-pass cousin of a bug already fixed for `--src`.
 2. URL and basic-auth patterns, with the same red-team and ReDoS tests as the other shapes.
 3. A config file, only if repeating flags becomes painful.
-4. SARIF, if code scanning is wanted.
+4. SARIF for `dead-exports` and `audit`, if wanted.
 5. `package.json` exports and path aliases, only if a real monorepo user hits the limitation; Knip remains the specialist.

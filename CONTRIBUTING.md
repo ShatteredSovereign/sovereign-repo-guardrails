@@ -28,6 +28,7 @@ Working on this repository needs Node.js 22.22.2 or newer on the 22 line, or 24.
 | `src/deadExports/` | `resolve.ts` (specifier to file), `facts.ts` (per-file exports, references, `export *` edges and command registrations), `analyze.ts` (cross-file classification, following `export *` barrels). |
 | `src/audit/audit.ts` | Runs and interprets `npm audit --json`. The runner is injected. |
 | `src/ratchet/` | `measure.ts` (smell counts) and `baseline.ts` (read, write, compare). |
+| `src/sarif.ts` | SARIF 2.1.0 output for `secrets` and `ratchet`: path normalisation, text cleaning and the log shape. Pure apart from reading the package version. |
 
 ## Standards
 
@@ -61,3 +62,7 @@ Dependabot (`.github/dependabot.yml`) opens weekly pull requests for npm develop
 ## Test-runner versions
 
 vitest 5 takes `vite` as a peer dependency. `vite` is listed as a direct development dependency (`^8.4.1`), so the version the suite runs on is chosen here rather than by vitest; a Vite major moves in its own tested pull request.
+
+## Committed `dist/`
+
+`dist/` is committed so that a git install without development dependencies (the pre-commit framework installs this repository that way) has a built CLI. `prepare` rebuilds it when TypeScript is installed. After changing `src/`, run `npm run build` and commit the changed files in `dist/`; CI fails when the committed `dist/` differs from a fresh build.

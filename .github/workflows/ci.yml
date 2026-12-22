@@ -35,3 +35,115 @@ jobs:
       # test tool is noticed as well as a vulnerable runtime dependency.
       - run: npm audit --audit-level=low
         if: matrix.os == 'ubuntu-latest' && matrix.node-version == 22
+
+  action:
+    # Runs action.yml itself (uses: ./) against throwaway fixtures, with the tarball this commit
+    # packs as the package to run. The upload step is off: it would raise real alerts on this repository.
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: The committed dist/ matches src/
+        shell: bash
+        run: git diff --exit-code -- dist
+      - name: Pack this commit
+        id: pack
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/pack"
+          npm pack --pack-destination "$RUNNER_TEMP/pack" > /dev/null
+          echo "tarball=$(node -p "require('path').join(process.env.RUNNER_TEMP, 'pack', require('./package.json').name + '-' + require('./package.json').version + '.tgz')")" >> "$GITHUB_OUTPUT"
+      - name: Build the fixtures
+        shell: bash
+        env:
+          SMOKE_SECRET_FILE: ${{ runner.temp }}/secret.txt
+        run: |
+          node scripts/action-fixture.mjs "$GITHUB_WORKSPACE/.action-fixture/leak" leak
+          node scripts/action-fixture.mjs "$GITHUB_WORKSPACE/.action-fixture/clean" clean
+          echo "SECRET=$(cat "$RUNNER_TEMP/secret.txt")" >> "$GITHUB_ENV"
+      - name: secrets on a repository with a staged key (must fail and still write SARIF)
+        id: leak
+        continue-on-error: true
+        uses: ./
+        with:
+          path: .action-fixture/leak
+          args: --staged
+          upload-sarif: "false"
+          sarif-file: leak.sarif
+          package: ${{ steps.pack.outputs.tarball }}
+      - name: Check the failing run
+        shell: bash
+        run: node scripts/check-action-result.mjs
+        env:
+          EXPECT: findings
+          OUTCOME: ${{ steps.leak.outcome }}
+          EXIT_CODE: ${{ steps.leak.outputs.exit-code }}
+          SARIF_FILE: ${{ steps.leak.outputs.sarif-file }}
+          WORKSPACE: ${{ github.workspace }}
+          SECRETS: ${{ env.SECRET }}
+          EXPECT_URI: .action-fixture/leak
+      - name: secrets on a clean repository (must pass)
+        id: clean
+        continue-on-error: true
+        uses: ./
+        with:
+          path: .action-fixture/clean
+          upload-sarif: "false"
+          sarif-file: clean.sarif
+          package: ${{ steps.pack.outputs.tarball }}
+      - name: Check the clean run
+        run: node scripts/check-action-result.mjs
+        env:
+          EXPECT: pass
+          OUTCOME: ${{ steps.clean.outcome }}
+          EXIT_CODE: ${{ steps.clean.outputs.exit-code }}
+          SARIF_FILE: ${{ steps.clean.outputs.sarif-file }}
+          WORKSPACE: ${{ github.workspace }}
+      - name: secrets with fail-on-findings false (must pass and still report)
+        id: reported
+        continue-on-error: true
+        uses: ./
+        with:
+          path: .action-fixture/leak
+          fail-on-findings: "false"
+          upload-sarif: "false"
+          sarif-file: reported.sarif
+          package: ${{ steps.pack.outputs.tarball }}
+      - name: Check the report-only run
+        run: node scripts/check-action-result.mjs
+        env:
+          EXPECT: reported
+          OUTCOME: ${{ steps.reported.outcome }}
+          EXIT_CODE: ${{ steps.reported.outputs.exit-code }}
+          SARIF_FILE: ${{ steps.reported.outputs.sarif-file }}
+          WORKSPACE: ${{ github.workspace }}
+          SECRETS: ${{ env.SECRET }}
+          EXPECT_URI: .action-fixture/leak
+      - name: ratchet without a baseline (must fail with exit code 2 and write no SARIF)
+        id: nobaseline
+        continue-on-error: true
+        uses: ./
+        with:
+          command: ratchet
+          path: .action-fixture/clean
+          upload-sarif: "false"
+          sarif-file: ratchet.sarif
+          package: ${{ steps.pack.outputs.tarball }}
+      - name: Check the run that could not run
+        run: node scripts/check-action-result.mjs
+        env:
+          EXPECT: error
+          OUTCOME: ${{ steps.nobaseline.outcome }}
+          EXIT_CODE: ${{ steps.nobaseline.outputs.exit-code }}
+          SARIF_FILE: ${{ steps.nobaseline.outputs.sarif-file }}
+          WORKSPACE: ${{ github.workspace }}

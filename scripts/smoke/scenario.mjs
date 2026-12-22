@@ -237,6 +237,35 @@ const checks = [
     },
   ],
   [
+    "secrets --format sarif writes SARIF 2.1.0 from the installed package, without the matched text",
+    () => {
+      const dir = join(sandbox, "sarif");
+      write(dir, { "src/leak.ts": `const k = "${fake.github}";\n`, "src/ok.ts": "export const a = 1;\n" });
+      const r = cli(dir, "secrets", "--all", "--format", "sarif");
+      assert.equal(r.code, ExitCode.Findings, r.err);
+      const log = JSON.parse(r.out);
+      assert.equal(log.version, "2.1.0");
+      assert.equal(log.runs[0].results.length, 1);
+      assert.equal(log.runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri, "src/leak.ts");
+      assert.ok(!r.out.includes(fake.github), "the SARIF output must not contain the matched text");
+      const json = cli(dir, "secrets", "--all", "--format", "json");
+      assert.deepEqual(JSON.parse(json.out).findings, JSON.parse(cli(dir, "secrets", "--all", "--json").out).findings);
+    },
+  ],
+  [
+    "ratchet --format sarif reports a regression from the installed package",
+    () => {
+      const dir = join(sandbox, "sarif-ratchet");
+      write(dir, { "src/a.ts": "try { f(); } catch {}\n" });
+      assert.equal(cli(dir, "ratchet", "--update").code, ExitCode.Ok);
+      write(dir, { "src/b.ts": "try { g(); } catch {}\n" });
+      const r = cli(dir, "ratchet", "--format", "sarif");
+      assert.equal(r.code, ExitCode.Findings, r.err);
+      const log = JSON.parse(r.out);
+      assert.equal(log.runs[0].results[0].ruleId, "ratchet/emptyCatch");
+    },
+  ],
+  [
     "library API: scanText reports kind and line only",
     () => {
       assert.deepEqual(scanText("a.ts", `x\nconst k = "${fake.github}";\n`), [{ file: "a.ts", line: 2, kind: "provider-key" }]);

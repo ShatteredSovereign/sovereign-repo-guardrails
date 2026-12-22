@@ -1,0 +1,118 @@
+/**
+ * Secret scanning: finds text shaped like credentials in a repository's files.
+ *
+ * A finding names the file, line and kind. It never contains the matched text,
+ * so scan output is safe to paste into logs and issues.
+ *
+ * @packageDocumentation
+ */
+import path from "node:path";
+import { gitTrackedFiles, listFiles } from "../files.js";
+import { stagedFiles } from "../gitIndex.js";
+import { hasCredential, isEnvFile, isPlaceholder, LINE_PATTERNS } from "./patterns.js";
+import { privateKeyBlockLines } from "./privateKey.js";
+import { classifyContent, readScannable, SKIP_REASONS } from "./read.js";
+import { isWaived } from "./waivers.js";
+const DEFAULT_MAX_FILE_BYTES = 5_000_000;
+/** Characters that are not ASCII: only lines containing one can change when normalised. */
+const NON_ASCII = /[^\p{ASCII}]/u;
+/** Invisible format characters: zero-width spaces and joiners, soft hyphens, bidirectional controls, tag characters. */
+const FORMAT_CHARACTERS = /\p{Cf}/gu;
+/** A line with invisible format characters removed and compatibility forms (full-width letters, ligatures) folded to ASCII. */
+function foldLine(line) {
+    return NON_ASCII.test(line) ? line.replace(FORMAT_CHARACTERS, "").normalize("NFKC") : line;
+}
+/**
+ * The kinds of secret one line shows. The line is matched as written and, when it has
+ * non-ASCII characters, folded too: both are tried because folding can change what
+ * precedes a key and so what the pattern's boundary sees.
+ */
+function lineKinds(line, folded, dotenv) {
+    const kinds = new Set();
+    const forms = folded === line ? [line] : [line, folded];
+    for (const { kind, pattern } of LINE_PATTERNS) {
+        for (const form of forms) {
+            if (hasCredential(kind, pattern, form))
+                kinds.add(kind);
+        }
+    }
+    if (dotenv) {
+        const assignment = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
+        if (assignment && !isPlaceholder(assignment[1], assignment[2])) {
+            kinds.add("env-assignment");
+        }
+    }
+    return kinds;
+}
+/**
+ * Scan one file's text. Pure: no file access.
+ *
+ * A line is skipped when it is waived (see `waivers.ts`: `guardrails:allow`, or
+ * `secret-scan: allow <reason>` on the line or in a comment line above it). A private key
+ * is reported on its header line, and only when key material follows it (see `privateKey.ts`).
+ *
+ * @param file - The file's path, used for dotenv detection and in findings.
+ * @param text - The file's contents.
+ * @returns One finding per kind per line, in line order.
+ */
+export function scanText(file, text) {
+    const lines = text.split(/\r?\n/);
+    const folded = lines.map(foldLine);
+    const dotenv = isEnvFile(file);
+    const findings = [];
+    lines.forEach((line, index) => {
+        const kinds = lineKinds(line, folded[index], dotenv);
+        if (kinds.size === 0 || isWaived(lines, index))
+            return;
+        for (const kind of kinds)
+            findings.push({ file, line: index + 1, kind });
+    });
+    for (const line of privateKeyBlockLines(folded.join("\n"))) {
+        if (!isWaived(lines, line - 1))
+            findings.push({ file, line, kind: "private-key" });
+    }
+    return findings.sort((a, b) => a.line - b.line);
+}
+/** The files to scan under the options given, each already read. */
+function* candidates(root, options, maxBytes) {
+    if (options.staged === true) {
+        for (const staged of stagedFiles(root, maxBytes)) {
+            yield { file: staged.path, outcome: "content" in staged ? classifyContent(staged.content) : { skipped: staged.skipped } };
+        }
+        return;
+    }
+    const files = (options.all === true ? null : gitTrackedFiles(root)) ?? listFiles(root, root, { includeSpecial: true });
+    for (const file of files)
+        yield { file, outcome: readScannable(path.join(root, file), maxBytes) };
+}
+/**
+ * Scan a repository for secrets.
+ *
+ * By default only files tracked by git are scanned (what would be pushed). Outside
+ * a git repository, or with `all`, every file under `root` is scanned, except
+ * `node_modules`, `.git` and build output. With `staged`, the files staged in the
+ * index are scanned as they will be committed. Symbolic links are never followed, in
+ * any mode; each is counted as skipped (see `read.ts`).
+ *
+ * @param root - The repository root.
+ * @param options - Scan options.
+ * @throws {Error} When `staged` is combined with `all`, or `root` is not in a git work tree.
+ */
+export function scanSecrets(root, options = {}) {
+    if (options.staged === true && options.all === true)
+        throw new Error("--staged and --all cannot be combined: staged scans only what is about to be committed.");
+    const maxBytes = options.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES;
+    const findings = [];
+    const skippedByReason = Object.fromEntries(SKIP_REASONS.map((reason) => [reason, 0]));
+    let filesScanned = 0;
+    for (const { file, outcome } of candidates(root, options, maxBytes)) {
+        if ("skipped" in outcome) {
+            skippedByReason[outcome.skipped] += 1;
+            continue;
+        }
+        filesScanned += 1;
+        findings.push(...scanText(file, outcome.text));
+    }
+    const filesSkipped = SKIP_REASONS.reduce((total, reason) => total + skippedByReason[reason], 0);
+    return { findings, filesScanned, filesSkipped, skippedByReason };
+}

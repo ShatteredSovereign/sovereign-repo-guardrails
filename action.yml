@@ -1,0 +1,97 @@
+name: Sovereign Repo Guardrails
+description: "Run sovereign-repo-guardrails (secrets or ratchet) in CI: write a SARIF 2.1.0 file, optionally upload it to GitHub code scanning, and fail the job on findings."
+author: Tyler Tolbert
+branding:
+  icon: shield
+  color: gray-dark
+
+inputs:
+  command:
+    description: "Which check to run: secrets or ratchet."
+    default: secrets
+  args:
+    description: "Extra arguments for the check, separated by spaces, for example '--staged' or '--src lib'. Arguments cannot contain spaces."
+    default: ""
+  path:
+    description: "Repository root to check, relative to the workspace."
+    default: "."
+  sarif-file:
+    description: "Where to write the SARIF 2.1.0 file, relative to the workspace."
+    default: sovereign-repo-guardrails.sarif
+  upload-sarif:
+    description: "Upload the SARIF file to GitHub code scanning. Needs 'security-events: write' and code scanning available for the repository; set to 'false' on pull requests from forks and where code scanning is not available."
+    default: "true"
+  category:
+    description: "Code scanning category for the upload, so several checks of one repository stay apart."
+    default: sovereign-repo-guardrails
+  fail-on-findings:
+    description: "Fail the job when the check finds problems (exit code 1). Set to 'false' to report only."
+    default: "true"
+  package:
+    description: "The npm package spec to run, for example sovereign-repo-guardrails@0.3.0 to pin a version, or the path of a tarball. The default is the latest release. SARIF output needs 0.3.0 or newer."
+    default: sovereign-repo-guardrails@latest
+
+outputs:
+  exit-code:
+    description: "The check's exit code: 0 clean, 1 problems found, 2 the check could not run."
+    value: ${{ steps.check.outputs.exit-code }}
+  sarif-file:
+    description: "The SARIF file path, as given in the sarif-file input. Empty when no file was written."
+    value: ${{ steps.check.outputs.sarif-file }}
+
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      env:
+        INPUT_COMMAND: ${{ inputs.command }}
+        INPUT_ARGS: ${{ inputs.args }}
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+        INPUT_PACKAGE: ${{ inputs.package }}
+      # Inputs reach the script only through the environment, never spliced into the script
+      # text. The step itself succeeds: the last step decides pass or fail, so the SARIF
+      # file is uploaded even when the check found problems.
+      run: |
+        case "${INPUT_COMMAND}" in
+          secrets|ratchet) ;;
+          *) echo "::error title=Sovereign Repo Guardrails::command must be secrets or ratchet."; echo "exit-code=2" >> "$GITHUB_OUTPUT"; exit 0 ;;
+        esac
+        read -r -a extra <<< "${INPUT_ARGS}"
+        mkdir -p "$(dirname "${INPUT_SARIF_FILE}")"
+        set +e
+        npx --yes --package="${INPUT_PACKAGE}" -- sovereign-repo-guardrails "${INPUT_COMMAND}" --root "${INPUT_PATH:-.}" --sarif-root "${GITHUB_WORKSPACE}" ${extra[@]+"${extra[@]}"} --format sarif > "${INPUT_SARIF_FILE}"
+        code=$?
+        set -e
+        echo "exit-code=${code}" >> "$GITHUB_OUTPUT"
+        if [ "${code}" = "2" ] || [ ! -s "${INPUT_SARIF_FILE}" ]; then
+          rm -f "${INPUT_SARIF_FILE}"
+        else
+          echo "sarif-file=${INPUT_SARIF_FILE}" >> "$GITHUB_OUTPUT"
+        fi
+
+    - if: ${{ inputs.upload-sarif == 'true' && steps.check.outputs.sarif-file != '' }}
+      uses: github/codeql-action/upload-sarif@v4
+      with:
+        sarif_file: ${{ steps.check.outputs.sarif-file }}
+        category: ${{ inputs.category }}
+
+    - if: ${{ !cancelled() }}
+      shell: bash
+      env:
+        EXIT_CODE: ${{ steps.check.outputs.exit-code }}
+        FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
+      run: |
+        case "${EXIT_CODE}" in
+          0) ;;
+          1)
+            if [ "${FAIL_ON_FINDINGS}" = "false" ]; then
+              echo "::warning title=Sovereign Repo Guardrails::Problems found. See the SARIF file or the code scanning alerts."
+            else
+              echo "::error title=Sovereign Repo Guardrails::Problems found. See the SARIF file or the code scanning alerts."
+              exit 1
+            fi
+            ;;
+          *) echo "::error title=Sovereign Repo Guardrails::The check did not run (exit code ${EXIT_CODE:-none}). See the log above."; exit 1 ;;
+        esac
