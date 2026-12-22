@@ -4,6 +4,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-21
+
 ### Added
 
 - `scripts/benchmark/`: a reproducible benchmark that runs the CLI against pinned public repositories (`run.mjs`, `report.mjs`, `render-gif.py`, `targets.json`), and its first report in `docs/benchmarks/2026-12-21-repo-scan/`.
