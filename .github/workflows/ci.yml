@@ -68,15 +68,15 @@ jobs:
         env:
           SMOKE_SECRET_FILE: ${{ runner.temp }}/secret.txt
         run: |
-          node scripts/action-fixture.mjs "$RUNNER_TEMP/leak" leak
-          node scripts/action-fixture.mjs "$RUNNER_TEMP/clean" clean
+          node scripts/action-fixture.mjs "$GITHUB_WORKSPACE/.action-fixture/leak" leak
+          node scripts/action-fixture.mjs "$GITHUB_WORKSPACE/.action-fixture/clean" clean
           echo "SECRET=$(cat "$RUNNER_TEMP/secret.txt")" >> "$GITHUB_ENV"
       - name: secrets on a repository with a staged key (must fail and still write SARIF)
         id: leak
         continue-on-error: true
         uses: ./
         with:
-          path: ${{ runner.temp }}/leak
+          path: .action-fixture/leak
           args: --staged
           upload-sarif: "false"
           sarif-file: leak.sarif
@@ -91,12 +91,13 @@ jobs:
           SARIF_FILE: ${{ steps.leak.outputs.sarif-file }}
           WORKSPACE: ${{ github.workspace }}
           SECRETS: ${{ env.SECRET }}
+          EXPECT_URI: .action-fixture/leak
       - name: secrets on a clean repository (must pass)
         id: clean
         continue-on-error: true
         uses: ./
         with:
-          path: ${{ runner.temp }}/clean
+          path: .action-fixture/clean
           upload-sarif: "false"
           sarif-file: clean.sarif
           package: ${{ steps.pack.outputs.tarball }}
@@ -113,7 +114,7 @@ jobs:
         continue-on-error: true
         uses: ./
         with:
-          path: ${{ runner.temp }}/leak
+          path: .action-fixture/leak
           fail-on-findings: "false"
           upload-sarif: "false"
           sarif-file: reported.sarif
@@ -127,13 +128,14 @@ jobs:
           SARIF_FILE: ${{ steps.reported.outputs.sarif-file }}
           WORKSPACE: ${{ github.workspace }}
           SECRETS: ${{ env.SECRET }}
+          EXPECT_URI: .action-fixture/leak
       - name: ratchet without a baseline (must fail with exit code 2 and write no SARIF)
         id: nobaseline
         continue-on-error: true
         uses: ./
         with:
           command: ratchet
-          path: ${{ runner.temp }}/clean
+          path: .action-fixture/clean
           upload-sarif: "false"
           sarif-file: ratchet.sarif
           package: ${{ steps.pack.outputs.tarball }}

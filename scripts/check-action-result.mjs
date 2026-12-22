@@ -10,12 +10,13 @@
  *                    and still write a SARIF file with results;
  *   EXPECT=error     the check could not run: the step must fail with exit-code 2 and no SARIF file.
  *
+ * EXPECT_URI, when set, is the folder every result must be located in (repo-relative).
  * SECRETS lists strings (comma-separated) that must not appear anywhere in the SARIF file.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 
-const { EXPECT, OUTCOME, EXIT_CODE, SARIF_FILE, WORKSPACE, SECRETS = "" } = process.env;
+const { EXPECT, OUTCOME, EXIT_CODE, SARIF_FILE, WORKSPACE, SECRETS = "", EXPECT_URI = "" } = process.env;
 const failures = [];
 const expect = (ok, message) => ok || failures.push(message);
 
@@ -48,6 +49,7 @@ if (want.results === null) {
     for (const result of results) {
       const uri = result.locations?.[0]?.physicalLocation?.artifactLocation.uri ?? "";
       expect(uri !== "" && !uri.startsWith("..") && !uri.startsWith("/") && !/^[A-Za-z]:/.test(uri), `location is not a relative path inside the root: '${uri}'`);
+      if (EXPECT_URI) expect(uri === EXPECT_URI || uri.startsWith(`${EXPECT_URI}/`), `location '${uri}' is not under '${EXPECT_URI}'`);
     }
     for (const secret of SECRETS.split(",").filter(Boolean)) {
       expect(!text.includes(secret), "the SARIF file contains matched secret text");
