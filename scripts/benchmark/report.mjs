@@ -126,7 +126,7 @@ say(
 const causes = countBy(removed, (r) => r.why);
 say(
   "## Before and after: what the fixes remove",
-  "I read the first run's findings and found three false-positive classes. The fix for each is in `src/secrets/patterns.ts`, with unit tests that also pin down what is still flagged.",
+  "I read the first run's findings and found " + Object.keys(causes).length + " false-positive classes. The fixes are in `src/secrets/patterns.ts`, with unit tests that also pin down what is still flagged.",
   table(["Why the finding is gone", "Findings removed"], Object.entries(causes).sort((x, y) => y[1] - x[1]).map(([why, c]) => [why, c])),
   "Examples, all read from the source at the pinned commits:",
   "- `Authorization: Bearer expired-access-token` in a test of modelcontextprotocol/typescript-sdk, and `Bearer synthetic-parent-key` in openai/openai-agents-js. Lowercase words are not a key.",

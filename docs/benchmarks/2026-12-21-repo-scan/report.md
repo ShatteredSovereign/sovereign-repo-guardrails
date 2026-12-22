@@ -37,7 +37,7 @@ Total: 347 before, 124 after.
 | private-key | 3 | 3 |
 
 ## Before and after: what the fixes remove
-I read the first run's findings and found three false-positive classes. The fix for each is in `src/secrets/patterns.ts`, with unit tests that also pin down what is still flagged.
+I read the first run's findings and found 4 false-positive classes. The fixes are in `src/secrets/patterns.ts`, with unit tests that also pin down what is still flagged.
 | Why the finding is gone | Findings removed |
 | --- | --- |
 | token written as lowercase words | 133 |

@@ -21,7 +21,7 @@ Every command exits `0` when it passes, `1` when it found a problem and `2` when
 
 ## Tested on 15 public repositories
 
-I ran `secrets`, `ratchet` and, where the public API is knowable, `dead-exports` against 15 popular AI-agent and TypeScript repositories at pinned commits, then read the source line behind the findings. The first run reported **347 secret findings and no real credential**, which is the wrong behaviour for a scanner you put in CI. This change fixes the three false-positive classes behind that, with unit tests. The same run now reports **124**, and every one of those is a shape-valid fixture or a published example.
+I ran `secrets`, `ratchet` and, where the public API is knowable, `dead-exports` against 15 popular AI-agent and TypeScript repositories at pinned commits, then read the source line behind the findings. The first run reported **347 secret findings and no real credential**, which is the wrong behaviour for a scanner you put in CI. This change fixes the false-positive classes behind that, with unit tests. The same run now reports **124**, and every one of those is a shape-valid fixture or a published example.
 
 - Report, tables and method: [docs/benchmarks/2026-12-21-repo-scan/report.md](docs/benchmarks/2026-12-21-repo-scan/report.md)
 - Reproduce it: [scripts/benchmark/](scripts/benchmark/) (`run.mjs`, `report.mjs`, `render-gif.py` and the pinned `targets.json`)
