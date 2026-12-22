@@ -4,6 +4,19 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+
+- `--format sarif` for `secrets` and `ratchet`: SARIF 2.1.0 output for GitHub code scanning and other SARIF viewers. `secrets` writes one result per finding, on its file and line, and never the matched text. `ratchet` writes one warning per regression, on the baseline file, because it counts smells without keeping line numbers. `--sarif-root <dir>` makes locations relative to the repository root when `--root` is a sub-folder. `--json` still works, and `--format json` is the same thing. The output is checked against the official OASIS SARIF 2.1.0 JSON schema in the tests. Exit codes are unchanged.
+- `.pre-commit-hooks.yaml`: hooks `sovereign-repo-guardrails-secrets` (`secrets --staged`) and `sovereign-repo-guardrails-ratchet` for the [pre-commit](https://pre-commit.com/) framework, so a remote `repo:` entry works.
+- `action.yml`: a composite GitHub Action that runs `secrets` or `ratchet`, writes a SARIF file, uploads it to GitHub code scanning unless `upload-sarif: "false"`, and fails the job on findings unless `fail-on-findings: "false"`. A CI job runs it on Ubuntu, Windows and macOS against the packed tarball.
+- A README comparison table against gitleaks, secretlint, Knip and detect-secrets.
+
+### Changed
+
+- `dist/` is committed, and `prepare` builds only when the TypeScript compiler is installed. A git install by the pre-commit framework does not install development dependencies, so it could not build; it now uses the committed `dist/`. `prepack` runs `verify`, so a packed tarball always holds a fresh build. CI fails if the committed `dist/` differs from a build of `src/`.
+- `ratchet --update --format sarif` writes the "Baseline written" note to stderr, so stdout stays valid SARIF.
+- The README no longer calls `ts-prune` archived: its GitHub repository is not archived and was pushed to on 2026-12-05.
+
 ## [0.2.2] - 2026-12-21
 
 ### Added

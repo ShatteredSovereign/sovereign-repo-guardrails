@@ -15,6 +15,7 @@ import type { DeadExport } from "./deadExports/analyze.js";
 import { compareToBaseline, readBaseline, writeBaseline } from "./ratchet/baseline.js";
 import type { Comparison } from "./ratchet/baseline.js";
 import { measureProject, RULES } from "./ratchet/measure.js";
+import { formatSarif, ratchetToSarif, secretsToSarif } from "./sarif.js";
 import type { Counts } from "./ratchet/measure.js";
 import { SKIP_REASONS } from "./secrets/read.js";
 import { scanSecrets } from "./secrets/scan.js";
@@ -42,6 +43,10 @@ Commands:
 Options for every command:
   --root <dir>   Repository root (default: current directory).
   --json         Print machine-readable JSON.
+  --format <f>   Output format: text (default), json (same as --json) or sarif (SARIF 2.1.0;
+                 secrets and ratchet only).
+  --sarif-root <dir>  With --format sarif: folder the file locations are relative to, when it
+                 is not --root (for example the repository root when --root is a sub-folder).
 
 secrets:
   --all          Scan every file under the root, not only git-tracked files.
@@ -79,6 +84,8 @@ Exit codes: 0 ok, 1 problems found, 2 the command could not run.
 const OPTIONS = {
   root: { type: "string" },
   json: { type: "boolean" },
+  format: { type: "string" },
+  "sarif-root": { type: "string" },
   all: { type: "boolean" },
   staged: { type: "boolean" },
   src: { type: "string", multiple: true },
@@ -109,9 +116,12 @@ function skipSummary(result: ScanResult): string {
   return parts.length === 0 ? "0 skipped" : `${String(result.filesSkipped)} skipped: ${parts.join(", ")}`;
 }
 
-function runSecrets(root: string, flags: Flags, io: Output): ExitCodeValue {
+function runSecrets(root: string, flags: Flags, io: Output, _dependencies: Dependencies, format: Format): ExitCodeValue {
   const result = scanSecrets(root, { all: flags.all === true, staged: flags.staged === true });
-  if (flags.json === true) {
+  if (format === "sarif") {
+    const args = ["secrets", ...(flags.all === true ? ["--all"] : []), ...(flags.staged === true ? ["--staged"] : [])];
+    io.out(formatSarif(secretsToSarif(result, { root, args, ...sarifBase(flags) })));
+  } else if (format === "json") {
     io.out(`${JSON.stringify(result, null, 2)}\n`);
   } else {
     for (const finding of result.findings) io.out(`${finding.file}:${String(finding.line)}  ${finding.kind}\n`);
@@ -137,13 +147,13 @@ function printDeadExports(dead: readonly DeadExport[], io: Output): void {
   io.out(`${plural(commandOnly.length, "command-only export")}.\n`);
 }
 
-function runDeadExports(root: string, flags: Flags, io: Output): ExitCodeValue {
+function runDeadExports(root: string, flags: Flags, io: Output, _dependencies: Dependencies, format: Format): ExitCodeValue {
   const dead = findDeadExports(root, {
     ...(flags.src ? { srcDirs: flags.src } : {}),
     ...(flags.entry ? { entryPoints: flags.entry } : {}),
     ...commandCalls(flags),
   });
-  if (flags.json === true) io.out(`${JSON.stringify(dead, null, 2)}\n`);
+  if (format === "json") io.out(`${JSON.stringify(dead, null, 2)}\n`);
   else printDeadExports(dead, io);
   const unused = dead.some((item) => item.category === "unused");
   return flags.fail === true && unused ? ExitCode.Findings : ExitCode.Ok;
@@ -163,7 +173,7 @@ function printAudit(entries: readonly AuditEntry[], io: Output): void {
   }
 }
 
-function runAudit(root: string, flags: Flags, io: Output, dependencies: Dependencies): ExitCodeValue {
+function runAudit(root: string, flags: Flags, io: Output, dependencies: Dependencies, format: Format): ExitCodeValue {
   const failOn = flags["fail-on"] ?? "high";
   if (failOn !== "none" && !SEVERITIES.includes(failOn as Severity)) {
     io.err(`--fail-on must be one of: ${[...SEVERITIES, "none"].join(", ")}.\n`);
@@ -173,7 +183,7 @@ function runAudit(root: string, flags: Flags, io: Output, dependencies: Dependen
     production: flags.production === true,
     ...(dependencies.auditRunner ? { runner: dependencies.auditRunner } : {}),
   });
-  if (flags.json === true) io.out(`${JSON.stringify(entries, null, 2)}\n`);
+  if (format === "json") io.out(`${JSON.stringify(entries, null, 2)}\n`);
   else printAudit(entries, io);
   if (entries.some((entry) => entry.status === "unavailable")) return ExitCode.Failure;
   const blocking = failOn === "none" ? [] : advisoriesAtOrAbove(entries, failOn as Severity);
@@ -197,7 +207,20 @@ function parseMaxLines(raw: string | undefined): number | undefined | null {
   return Number.isInteger(value) && value >= 1 ? value : null;
 }
 
-function runRatchet(root: string, flags: Flags, io: Output): ExitCodeValue {
+/** Write a ratchet report in the chosen format. */
+function printRatchetReport(
+  report: { root: string; baselineFile: string; totals: Counts; comparison: Comparison; format: Format; base: { uriBase?: string } },
+  io: Output,
+): void {
+  const { totals, comparison } = report;
+  if (report.format === "sarif") {
+    const baselineName = path.relative(report.root, report.baselineFile);
+    io.out(formatSarif(ratchetToSarif({ totals, ...comparison, baselineFile: baselineName }, { root: report.root, ...report.base })));
+  } else if (report.format === "json") io.out(`${JSON.stringify({ totals, ...comparison }, null, 2)}\n`);
+  else printRatchet(totals, comparison, io);
+}
+
+function runRatchet(root: string, flags: Flags, io: Output, _dependencies: Dependencies, format: Format): ExitCodeValue {
   const maxFunctionLines = parseMaxLines(flags["max-function-lines"]);
   if (maxFunctionLines === null) {
     io.err("--max-function-lines must be a positive integer.\n");
@@ -217,17 +240,44 @@ function runRatchet(root: string, flags: Flags, io: Output): ExitCodeValue {
   const comparison: Comparison = baseline === null
     ? { regressions: [], improvements: [] }
     : compareToBaseline(baseline, report.totals);
-  if (flags.json === true) io.out(`${JSON.stringify({ totals: report.totals, ...comparison }, null, 2)}\n`);
-  else printRatchet(report.totals, comparison, io);
+  printRatchetReport({ root, baselineFile, totals: report.totals, comparison, format, base: sarifBase(flags) }, io);
   if (comparison.regressions.length > 0) return ExitCode.Findings;
   if (flags.update === true) {
     writeBaseline(baselineFile, report.totals);
-    io.out(`Baseline written to ${baselineFile}.\n`);
+    // SARIF on stdout must stay parseable, so the note goes to stderr in that format.
+    (format === "sarif" ? io.err : io.out)(`Baseline written to ${baselineFile}.\n`);
   }
   return ExitCode.Ok;
 }
 
-type Command = (root: string, flags: Flags, io: Output, dependencies: Dependencies) => ExitCodeValue;
+type Format = "text" | "json" | "sarif";
+
+const SARIF_COMMANDS: ReadonlySet<string> = new Set(["secrets", "ratchet"]);
+
+function isFormat(value: string): value is Format {
+  return value === "text" || value === "json" || value === "sarif";
+}
+
+/**
+ * The output format the flags ask for, or an error message. `--json` is kept as a synonym of
+ * `--format json`; giving both is accepted only when they agree.
+ */
+function outputFormat(name: string, flags: Flags): { format: Format } | { error: string } {
+  const format = flags.format ?? (flags.json === true ? "json" : "text");
+  if (!isFormat(format)) return { error: `--format must be one of: text, json, sarif (got ${String(flags.format)}).` };
+  if (flags.json === true && flags.format !== undefined && flags.format !== "json") return { error: `--json cannot be combined with --format ${flags.format}; use one of them.` };
+  if (flags["sarif-root"] !== undefined && format !== "sarif") return { error: "--sarif-root only applies with --format sarif." };
+  if (format === "sarif" && !SARIF_COMMANDS.has(name)) return { error: `--format sarif is supported by secrets and ratchet only, not ${name}.` };
+  return { format };
+}
+
+/** The `--sarif-root` option, resolved, when given. */
+function sarifBase(flags: Flags): { uriBase?: string } {
+  const base = flags["sarif-root"];
+  return base === undefined ? {} : { uriBase: path.resolve(base) };
+}
+
+type Command = (root: string, flags: Flags, io: Output, dependencies: Dependencies, format: Format) => ExitCodeValue;
 
 const COMMANDS: Readonly<Record<string, Command>> = {
   secrets: runSecrets,
@@ -262,11 +312,16 @@ export function run(argv: readonly string[], io: Output, dependencies: Dependenc
     io.err(`${command === undefined ? `Unknown command: ${name}` : `Unexpected argument: ${extra.join(" ")}`}\n\n${USAGE}`);
     return ExitCode.Failure;
   }
-  return runCommand(command, parsed.values, io, dependencies);
+  const chosen = outputFormat(name, parsed.values);
+  if ("error" in chosen) {
+    io.err(`${chosen.error}\n`);
+    return ExitCode.Failure;
+  }
+  return runCommand(command, parsed.values, io, dependencies, chosen.format);
 }
 
 /** Run one command against `--root`, turning thrown errors into exit code 2. */
-function runCommand(command: Command, flags: Flags, io: Output, dependencies: Dependencies): ExitCodeValue {
+function runCommand(command: Command, flags: Flags, io: Output, dependencies: Dependencies, format: Format): ExitCodeValue {
   const root = path.resolve(flags.root ?? ".");
   if (!isDirectory(root)) {
     // A mistyped --root must not pass CI by scanning nothing.
@@ -274,7 +329,7 @@ function runCommand(command: Command, flags: Flags, io: Output, dependencies: De
     return ExitCode.Failure;
   }
   try {
-    return command(root, flags, io, dependencies);
+    return command(root, flags, io, dependencies, format);
   } catch (error) {
     io.err(`${(error as Error).message}\n`);
     return ExitCode.Failure;

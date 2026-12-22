@@ -1,0 +1,15 @@
+- id: sovereign-repo-guardrails-secrets
+  name: sovereign-repo-guardrails secrets
+  description: Scan what is staged for the next commit for text shaped like credentials. Reports file, line and kind, never the matched text.
+  entry: sovereign-repo-guardrails secrets --staged
+  language: node
+  pass_filenames: false
+  always_run: true
+
+- id: sovereign-repo-guardrails-ratchet
+  name: sovereign-repo-guardrails ratchet
+  description: Fail when a code-smell count (empty catches, long functions and similar) rises above the committed baseline. Needs TypeScript installed alongside it.
+  entry: sovereign-repo-guardrails ratchet
+  language: node
+  pass_filenames: false
+  always_run: true

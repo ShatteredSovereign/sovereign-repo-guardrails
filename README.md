@@ -136,7 +136,50 @@ repos:
         always_run: true
 ```
 
+[pre-commit](https://pre-commit.com/) can also install the hook from this repository, so you do not write the local hook yourself. In `.pre-commit-config.yaml`:
+
+```yaml
+repos:
+  - repo: https://github.com/ShatteredSovereign/sovereign-repo-guardrails
+    rev: <release tag or commit that contains .pre-commit-hooks.yaml>
+    hooks:
+      - id: sovereign-repo-guardrails-secrets
+```
+
+That is the `secrets --staged` hook. Add `- id: sovereign-repo-guardrails-ratchet` to also run `ratchet`; it needs TypeScript 5 or 6 installed in the project, as `ratchet` always does. Pin a tag or commit from the release that adds `.pre-commit-hooks.yaml` (not `v0.2.2`, which predates it). pre-commit installs the hook from the git repository without development dependencies, so it cannot compile the TypeScript; `dist/` is committed for that. Then run `pre-commit install`.
+
 A hook is a convenience, not a gate. `git commit --no-verify` skips it, a fresh clone has no hook until the tool installs it (husky and pre-commit do this on `npm install` / `pre-commit install`; a plain hook is never cloned), and only a commit's files are checked, not its message. To enforce the check, run `sovereign-repo-guardrails secrets` in CI as well, as this repository does.
+
+### SARIF output and GitHub code scanning
+
+`secrets` and `ratchet` can print [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) instead of text, for GitHub code scanning and other SARIF viewers:
+
+```sh
+sovereign-repo-guardrails secrets --format sarif > secrets.sarif
+sovereign-repo-guardrails ratchet --format sarif > ratchet.sarif
+```
+
+`--format json` is the same as `--json`, and `--format text` is the default. `--format sarif` on `dead-exports` or `audit` is a usage error (exit 2). Exit codes do not change: `1` when there are findings, so redirect to a file and check the exit code separately if you need both.
+
+- `secrets` writes one result per finding, on the file and line, with the kind as the rule (`secrets/provider-key`, `secrets/bearer-token`, `secrets/private-key`, `secrets/env-assignment`). A result holds the file, line and kind only, **never the matched text**, and no snippet. File paths are percent-encoded and relative to the root; a path that would leave the root is reported as a logical location instead.
+- `ratchet` writes one warning per regression, placed on the baseline file, with the baseline and current counts. The ratchet counts smells per file but keeps no line numbers, so a result cannot point at the new smell.
+- `--sarif-root <dir>` makes locations relative to another folder, for example the repository root when `--root` is a sub-folder. The GitHub Action sets it for you.
+
+### GitHub Action
+
+```yaml
+permissions:
+  contents: read
+  security-events: write   # only needed to upload SARIF to code scanning
+
+steps:
+  - uses: actions/checkout@v7
+  - uses: ShatteredSovereign/sovereign-repo-guardrails@<release tag or commit that contains action.yml>
+```
+
+The action runs `secrets` by default, writes `sovereign-repo-guardrails.sarif`, uploads it to GitHub code scanning and fails the job on findings. Inputs: `command` (`secrets` or `ratchet`), `args` (extra arguments such as `--staged`, separated by spaces), `path` (default `.`), `sarif-file`, `upload-sarif` (default `"true"`), `category`, `fail-on-findings` (default `"true"`) and `package` (the npm spec or tarball to run; default `sovereign-repo-guardrails@latest`, which must be 0.3.0 or newer for SARIF). Outputs: `exit-code` and `sarif-file`.
+
+Uploading needs `security-events: write`, and code scanning must be available for the repository. Set `upload-sarif: "false"` on pull requests from forks, which cannot get that permission, and where code scanning is not available; the check still runs, writes the SARIF file and fails on findings. Until the release that contains `action.yml` is published, pin the action to a commit and set `package` to a version that has `--format sarif`.
 
 ### `dead-exports`
 
@@ -239,10 +282,22 @@ CI runs the same steps on Ubuntu, macOS and Windows, each with Node 22 and 24, a
 
 ## Prior art and alternatives
 
+Checked against each project's GitHub repository and README on 2026-12-21. Versions move; the "use them when" column is about what each tool is for.
+
+| Tool | What it is | Use them when |
+| --- | --- | --- |
+| [gitleaks](https://github.com/gitleaks/gitleaks) (MIT, Go) | Secret scanner with a large rule set, git-history scanning, baselines, SARIF and a pre-commit hook. Redacts secrets in logs by default (`--redact`). | You need history scanning, many rule types or a baseline of known findings. It is the usual default for secrets. |
+| [secretlint](https://github.com/secretlint/secretlint) (MIT, Node.js) | Pluggable secret linter that masks secrets in messages by default and can rewrite files to mask them. | You want a configurable rule set in a Node.js project, or to mask secrets in place. |
+| [detect-secrets](https://github.com/Yelp/detect-secrets) (Apache-2.0, Python) | Secret scanner built around a committed baseline, with entropy plugins and pre-commit hooks. | You want to accept existing findings in a baseline and only fail on new ones. |
+| [Knip](https://github.com/webpro-nl/knip) (ISC, Node.js) | Finds and fixes unused files, dependencies and exports in JavaScript and TypeScript projects, including monorepos. | You want full dead-code and unused-dependency analysis, monorepo or path-alias support, or automatic fixes. |
+| **sovereign-repo-guardrails** (MIT, Node.js, no runtime dependencies) | Four small checks: `secrets` (current files, staged files or the whole tree; findings never contain the matched text), `dead-exports`, `audit` and `ratchet`, with text, JSON and SARIF output for `secrets` and `ratchet`. | You want a small dependency-free CI or pre-commit check that combines secrets, dead exports, dependency audit and smell ratchets, and output that is safe to paste because it never shows a secret. |
+
+For full git-history scanning or checking whether a key is live, use gitleaks or [TruffleHog](https://github.com/trufflesecurity/trufflehog). For full monorepo or TypeScript-project dead-code fixing, use Knip.
+
 This is a small, dependency-free bundle of four checks, not a replacement for the specialist tools below. Use them when you need more; the ideas here come from them.
 
 - **Secrets.** [gitleaks](https://github.com/gitleaks/gitleaks) (a large rule set, git-history scanning, baselines, SARIF and a pre-commit hook) is the usual default, and its `gitleaks:allow` line marker is the model for `guardrails:allow`. [TruffleHog](https://github.com/trufflesecurity/trufflehog) can verify that a key is live. [detect-secrets](https://github.com/Yelp/detect-secrets) (Yelp) works on git-tracked files with an opt-in whole-tree mode, as `secrets` does. This tool's one deliberate difference is that a finding never contains the matched text.
-- **Dead exports.** [Knip](https://knip.dev) is the current standard, and `ts-prune` (archived) pointed people to it. Knip reads `package.json` exports, understands monorepos and path aliases and can fix findings; `dead-exports` is a smaller static approximation.
+- **Dead exports.** [Knip](https://knip.dev) is the current standard, and `ts-prune` is an older tool for the same job (its GitHub repository is not archived). Knip reads `package.json` exports, understands monorepos and path aliases and can fix findings; `dead-exports` is a smaller static approximation.
 - **Audit.** [audit-ci](https://github.com/IBM/audit-ci) and better-npm-audit are widely used CI wrappers around `npm audit`; `audit` adds a severity, directness and fix-kind summary and covers npm only.
 - **Ratchet.** The idea that a count may fall but not rise is [Betterer](https://github.com/phenomnomnominal/betterer)'s, and the same pattern is common for coverage and lint-warning budgets.
 - **Hooks.** [husky](https://typicode.github.io/husky/), [lefthook](https://lefthook.dev/) and [pre-commit](https://pre-commit.com/) are what actually run a check before a commit; `secrets --staged` is written to be called from them.
