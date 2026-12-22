@@ -1,0 +1,93 @@
+{
+  "description": "Public repositories scanned by the 2026-12-21 benchmark, each pinned to the commit that was scanned.",
+  "targets": [
+    {
+      "repo": "vercel/ai",
+      "sha": "c3e7b1f5833d72e39493e5acd38c077b9a153af2"
+    },
+    {
+      "repo": "langchain-ai/langchainjs",
+      "sha": "892c45f03ec06735b96de80432bd62eebef43435"
+    },
+    {
+      "repo": "openai/openai-node",
+      "sha": "2e91126c0ce6dfd7b27e6b3d9832fbbfc79f1b3b"
+    },
+    {
+      "repo": "anthropics/anthropic-sdk-typescript",
+      "sha": "56c4595c20485ef3533ff79cbf2e24b30984a6c1"
+    },
+    {
+      "repo": "modelcontextprotocol/typescript-sdk",
+      "sha": "be37b5cdb5842d3ba256162956489f1fdc06ab3a"
+    },
+    {
+      "repo": "openai/openai-agents-js",
+      "sha": "7b77677e246236b012d8d9af890b46533f7ba7e9"
+    },
+    {
+      "repo": "google-gemini/gemini-cli",
+      "sha": "153967b395520a79fb9c1839eaa47c0fb73764c0"
+    },
+    {
+      "repo": "cline/cline",
+      "sha": "9989d14323e87ca176c90916100e9437751b9129"
+    },
+    {
+      "repo": "continuedev/continue",
+      "sha": "5522c6f44ca0ac3528b37244818fbfa39b5af470"
+    },
+    {
+      "repo": "mastra-ai/mastra",
+      "sha": "2429bb9935ba6c097065aee8ef4e6ba3d37d4388"
+    },
+    {
+      "repo": "colinhacks/zod",
+      "sha": "a68a1aee7b3b4c189bac19680dd6f0a1ac9e9e9f",
+      "deadExports": {
+        "src": [
+          "packages/zod/src"
+        ],
+        "entry": [
+          "packages/zod/src/index.ts",
+          "packages/zod/src/mini/index.ts",
+          "packages/zod/src/compile.ts",
+          "packages/zod/src/locales/index.ts",
+          "packages/zod/src/v3/index.ts",
+          "packages/zod/src/v4/index.ts",
+          "packages/zod/src/v4-mini/index.ts",
+          "packages/zod/src/v4/mini/index.ts",
+          "packages/zod/src/v4/core/index.ts",
+          "packages/zod/src/v4/locales/index.ts",
+          "packages/zod/src/v4/locales/*.ts"
+        ],
+        "note": "entries are the @zod/source targets in packages/zod/package.json exports"
+      }
+    },
+    {
+      "repo": "trpc/trpc",
+      "sha": "cc244082da130563811707d8d3bd0bbfef1c99dd"
+    },
+    {
+      "repo": "langgenius/dify",
+      "sha": "63fae5a9c27295245d3bcddfae478d5964ee3d7b"
+    },
+    {
+      "repo": "microsoft/autogen",
+      "sha": "8390985108cb1e3881f5f7297765758d8ad2540c"
+    },
+    {
+      "repo": "huggingface/transformers.js",
+      "sha": "26ad3dd0b2da6736402454805e665d1c7b6af87a",
+      "deadExports": {
+        "src": [
+          "packages/transformers/src"
+        ],
+        "entry": [
+          "packages/transformers/src/transformers.js"
+        ],
+        "note": "single entry that package.json maps to dist/transformers.*"
+      }
+    }
+  ]
+}

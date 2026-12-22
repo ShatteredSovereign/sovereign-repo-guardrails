@@ -52,8 +52,33 @@ export const LINE_PATTERNS: readonly SecretPattern[] = [
 /** Names that mark an environment variable as sensitive. */
 const SENSITIVE_NAME = /(KEY|SECRET|TOKEN|PASSWORD|PRIVATE)/i;
 
+/**
+ * Last words of a name that say the variable describes a secret instead of holding one:
+ * ACCESS_TOKEN_EXPIRE_MINUTES, KEY_PROVIDER_TYPE, PRIVATE_KEY_PATH, ENCRYPTION_KEY_ID.
+ */
+const DESCRIPTOR_WORD = new Set([
+  "ALGORITHM", "COUNT", "DAYS", "DIR", "ENABLED", "ENDPOINT", "EXPIRE", "EXPIRES", "EXPIRY", "FIELD", "FILE", "HEADER",
+  "HOST", "HOURS", "ID", "LENGTH", "LIMIT", "MINUTES", "MODE", "MS", "NAME", "PATH", "PORT", "PREFIX", "PROVIDER",
+  "SECONDS", "SIZE", "SUFFIX", "TTL", "TYPE", "URI", "URL", "VERSION",
+]);
+
 /** Values that are obviously not real secrets. */
-const PLACEHOLDER_VALUE = /^(\$\{|<|your[-_]|changeme|placeholder|example|replace|todo|xxx+|redacted)/i;
+const PLACEHOLDER_VALUE = /^(\$\{|<|your[-_]|add[-_]|insert[-_]|enter[-_]|changeme|placeholder|example|replace|todo|xxx+|redacted)/i;
+
+/** Placeholder fill anywhere in a value: an ellipsis, a run of x, or a run of asterisks. */
+const PLACEHOLDER_FILL = /\.{3}|x{6,}|\*{3,}/i;
+
+/** A value that is only the word for what it should be, such as AUTH_SECRET=secret. */
+const PLACEHOLDER_WORD = /^(secret|password|token|key|none|null|undefined|dummy|fake)$/i;
+
+/** Ten or more of the same letter or digit in a row, which no random key has. */
+const REPEATED_RUN = /([A-Za-z0-9])\1{9,}/i;
+
+/** Lowercase words joined by '-', '_' or '.', optionally ending in a small number: xoxb-test-token, synthetic-key-2. */
+const LOWERCASE_WORDS = /^[a-z]+(?:[-_.][a-z]+)+(?:[-_.]\d{1,2})?$/;
+
+/** An upper-case constant name used as a value: SECRET_SENTINEL_HEADER_TOKEN. */
+const CONSTANT_NAME = /^[A-Z]+(?:_[A-Z]+)+$/;
 
 /**
  * True when `file` is a dotenv file: `.env` or `.env.*`.
@@ -83,5 +108,35 @@ export function isPlaceholder(name: string, value: string): boolean {
   if (unquoted === "") return true;
   if (/^https?:\/\//i.test(unquoted)) return true;
   if (!SENSITIVE_NAME.test(name)) return true;
-  return PLACEHOLDER_VALUE.test(unquoted);
+  if (DESCRIPTOR_WORD.has(name.slice(name.lastIndexOf("_") + 1).toUpperCase())) return true;
+  return PLACEHOLDER_VALUE.test(unquoted) || PLACEHOLDER_FILL.test(unquoted) || PLACEHOLDER_WORD.test(unquoted);
+}
+
+/**
+ * True when text that a credential pattern matched is a stand-in, not a key: a run of ten identical
+ * characters (ghp_xxxxxxxx...), or a value made only of lowercase words (xoxb-test-token,
+ * Bearer synthetic-key), or, for a bearer value, only of an upper-case constant name. Random keys
+ * have digits and mixed case, so none of these shapes is one.
+ *
+ * @param kind - The pattern's kind.
+ * @param matched - The text it matched.
+ */
+function isPlaceholderCredential(kind: SecretKind, matched: string): boolean {
+  if (REPEATED_RUN.test(matched)) return true;
+  const value = kind === "bearer-token" ? matched.replace(/^bearer\s+/i, "").replace(/=+$/, "") : matched;
+  return LOWERCASE_WORDS.test(value) || (kind === "bearer-token" && CONSTANT_NAME.test(value));
+}
+
+/**
+ * True when text holds at least one match of pattern that is not a placeholder.
+ *
+ * @param kind - The pattern's kind.
+ * @param pattern - A global pattern.
+ * @param text - One line.
+ */
+export function hasCredential(kind: SecretKind, pattern: RegExp, text: string): boolean {
+  for (const match of text.matchAll(pattern)) {
+    if (!isPlaceholderCredential(kind, match[0])) return true;
+  }
+  return false;
 }
