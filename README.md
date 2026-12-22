@@ -141,12 +141,12 @@ repos:
 ```yaml
 repos:
   - repo: https://github.com/ShatteredSovereign/sovereign-repo-guardrails
-    rev: <release tag or commit that contains .pre-commit-hooks.yaml>
+    rev: v0.3.0
     hooks:
       - id: sovereign-repo-guardrails-secrets
 ```
 
-That is the `secrets --staged` hook. Add `- id: sovereign-repo-guardrails-ratchet` to also run `ratchet`; it needs TypeScript 5 or 6 installed in the project, as `ratchet` always does. Pin a tag or commit from the release that adds `.pre-commit-hooks.yaml` (not `v0.2.2`, which predates it). pre-commit installs the hook from the git repository without development dependencies, so it cannot compile the TypeScript; `dist/` is committed for that. Then run `pre-commit install`.
+That is the `secrets --staged` hook. Add `- id: sovereign-repo-guardrails-ratchet` to also run `ratchet`; it needs TypeScript 5 or 6 installed in the project, as `ratchet` always does. `v0.3.0` is the first release that contains `.pre-commit-hooks.yaml`; `v0.2.2` predates it. pre-commit installs the hook from the git repository without development dependencies, so it cannot compile the TypeScript; `dist/` is committed for that. Then run `pre-commit install`.
 
 A hook is a convenience, not a gate. `git commit --no-verify` skips it, a fresh clone has no hook until the tool installs it (husky and pre-commit do this on `npm install` / `pre-commit install`; a plain hook is never cloned), and only a commit's files are checked, not its message. To enforce the check, run `sovereign-repo-guardrails secrets` in CI as well, as this repository does.
 
@@ -174,12 +174,12 @@ permissions:
 
 steps:
   - uses: actions/checkout@v7
-  - uses: ShatteredSovereign/sovereign-repo-guardrails@<release tag or commit that contains action.yml>
+  - uses: ShatteredSovereign/sovereign-repo-guardrails@v0.3.0
 ```
 
 The action runs `secrets` by default, writes `sovereign-repo-guardrails.sarif`, uploads it to GitHub code scanning and fails the job on findings. Inputs: `command` (`secrets` or `ratchet`), `args` (extra arguments such as `--staged`, separated by spaces), `path` (default `.`), `sarif-file`, `upload-sarif` (default `"true"`), `category`, `fail-on-findings` (default `"true"`) and `package` (the npm spec or tarball to run; default `sovereign-repo-guardrails@latest`, which must be 0.3.0 or newer for SARIF). Outputs: `exit-code` and `sarif-file`.
 
-Uploading needs `security-events: write`, and code scanning must be available for the repository. Set `upload-sarif: "false"` on pull requests from forks, which cannot get that permission, and where code scanning is not available; the check still runs, writes the SARIF file and fails on findings. Until the release that contains `action.yml` is published, pin the action to a commit and set `package` to a version that has `--format sarif`.
+Uploading needs `security-events: write`, and code scanning must be available for the repository. Set `upload-sarif: "false"` on pull requests from forks, which cannot get that permission, and where code scanning is not available; the check still runs, writes the SARIF file and fails on findings. `v0.3.0` is the first release that contains `action.yml`.
 
 ### `dead-exports`
 
