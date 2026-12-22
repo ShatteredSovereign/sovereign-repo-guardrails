@@ -1,6 +1,6 @@
 {
   "name": "sovereign-repo-guardrails",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Small command-line checks that keep a repository honest: secret scan, dead exports, dependency audit, and code-smell ratchets.",
   "license": "MIT",
   "author": {

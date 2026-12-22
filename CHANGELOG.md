@@ -4,6 +4,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
 ### Added
 
 - `--format sarif` for `secrets` and `ratchet`: SARIF 2.1.0 output for GitHub code scanning and other SARIF viewers. `secrets` writes one result per finding, on its file and line, and never the matched text. `ratchet` writes one warning per regression, on the baseline file, because it counts smells without keeping line numbers. `--sarif-root <dir>` makes locations relative to the repository root when `--root` is a sub-folder. `--json` still works, and `--format json` is the same thing. The output is checked against the official OASIS SARIF 2.1.0 JSON schema in the tests. Exit codes are unchanged.
