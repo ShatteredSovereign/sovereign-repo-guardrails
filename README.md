@@ -1,5 +1,9 @@
 # sovereign-repo-guardrails
 
+[![npm](https://img.shields.io/npm/v/sovereign-repo-guardrails.svg)](https://www.npmjs.com/package/sovereign-repo-guardrails)
+[![CI](https://github.com/ShatteredSovereign/sovereign-repo-guardrails/actions/workflows/ci.yml/badge.svg)](https://github.com/ShatteredSovereign/sovereign-repo-guardrails/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/npm/l/sovereign-repo-guardrails.svg)](LICENSE)
+
 Small command-line checks that keep a JavaScript or TypeScript repository honest. One tool, four commands, no runtime dependencies:
 
 | Command | What it does |
@@ -11,17 +15,26 @@ Small command-line checks that keep a JavaScript or TypeScript repository honest
 
 Every command exits `0` when it passes, `1` when it found a problem and `2` when it could not run (including a `--root` that does not exist), so each fits in a CI step.
 
-![Terminal recording: a git pre-commit hook runs sovereign-repo-guardrails secrets --staged, blocks a commit that stages a fake AWS example key and reports the file, line and kind without printing the key; then ratchet fails because an empty catch block count rose from 0 to 1.](docs/demo.gif)
+![Terminal recording of sovereign-repo-guardrails secrets on openai/openai-node: v0.2.1 reports 58 findings, all test fixtures; this build reports 8 on the same commit. A closing card summarises the 15-repository benchmark.](docs/demo.gif)
 
-*Recorded from a real run in a throwaway repository. The key is AWS's published example key, not a credential. The `# exit` lines are annotations; everything else is real command output.*
+*Real output, recorded by [`scripts/benchmark/render-gif.py`](scripts/benchmark/render-gif.py) from the benchmark below. Each command's output is trimmed to its first lines and the summary line.*
+
+## Tested on 15 public repositories
+
+I ran `secrets`, `ratchet` and, where the public API is knowable, `dead-exports` against 15 popular AI-agent and TypeScript repositories at pinned commits, then read the source line behind the findings. The first run reported **347 secret findings and no real credential**, which is the wrong behaviour for a scanner you put in CI. This change fixes the three false-positive classes behind that, with unit tests. The same run now reports **124**, and every one of those is a shape-valid fixture or a published example.
+
+- Report, tables and method: [docs/benchmarks/2026-12-21-repo-scan/report.md](docs/benchmarks/2026-12-21-repo-scan/report.md)
+- Reproduce it: [scripts/benchmark/](scripts/benchmark/) (`run.mjs`, `report.mjs`, `render-gif.py` and the pinned `targets.json`)
+
+The hook demo that used to be here is [docs/hook-demo.gif](docs/hook-demo.gif): a git pre-commit hook running `secrets --staged` blocks a commit that stages a fake AWS example key, then `ratchet` fails on a new empty `catch`.
 
 ## Quickstart
 
 Requires Node 22.12 or newer.
 
 ```sh
-# 1. Install (not on npm yet, so install from Git)
-npm install --save-dev github:ShatteredSovereign/sovereign-repo-guardrails
+# 1. Install
+npm install --save-dev sovereign-repo-guardrails
 
 # 2. Scan what is staged, once, by hand
 npx sovereign-repo-guardrails secrets --staged
@@ -35,10 +48,10 @@ chmod +x .git/hooks/pre-commit
 
 ## Install
 
-Not published to npm yet. Until it is, install from Git:
+From npm:
 
 ```sh
-npm install --save-dev github:ShatteredSovereign/sovereign-repo-guardrails
+npm install --save-dev sovereign-repo-guardrails
 npx sovereign-repo-guardrails help
 ```
 
@@ -68,7 +81,7 @@ src/config.ts:12  provider-key
 2 findings in 214 files scanned (0 skipped).
 ```
 
-Kinds: `provider-key` (Anthropic, OpenAI, xAI, GitHub (every token type), GitLab, Google, AWS (the access key id, and `aws_secret_access_key = …` assignments), Slack (tokens and webhooks), Stripe live, npm, Hugging Face, SendGrid, PyPI and DigitalOcean shapes), `bearer-token` (a `Bearer` credential, the scheme in any letter case), `private-key` (a PEM or PGP private key: the `-----BEGIN … PRIVATE KEY-----` header followed by key material, see below) and `env-assignment` (a sensitive-looking name such as `*_KEY`, `*_SECRET`, `*_TOKEN` or `*_PASSWORD` set to a real-looking value in a `.env` or `.env.*` file (any letter case, so `.ENV` counts too); empty values, URLs and obvious placeholders are ignored).
+Kinds: `provider-key` (Anthropic, OpenAI, xAI, GitHub (every token type), GitLab, Google, AWS (the access key id, and `aws_secret_access_key = …` assignments), Slack (tokens and webhooks), Stripe live, npm, Hugging Face, SendGrid, PyPI and DigitalOcean shapes), `bearer-token` (a `Bearer` credential, the scheme in any letter case), `private-key` (a PEM or PGP private key: the `-----BEGIN … PRIVATE KEY-----` header followed by key material, see below) and `env-assignment` (a sensitive-looking name such as `*_KEY`, `*_SECRET`, `*_TOKEN` or `*_PASSWORD` set to a real-looking value in a `.env` or `.env.*` file (any letter case, so `.ENV` counts too); empty values, URLs and obvious placeholders are ignored). A name whose last word says it describes a secret instead of holding one (`*_TYPE`, `*_ID`, `*_PATH`, `*_URL`, `*_MINUTES` and similar) is not sensitive, and neither is a value such as `your-…`, `add_…`, `secret`, a run of `x` or an ellipsis. A `provider-key` or `bearer-token` match that is a run of one character, or only lowercase words (`xoxb-test-token`, `Bearer expired-access-token`), is a placeholder and is not reported; real keys have digits and mixed case.
 
 The output never contains the matched text, so it is safe to paste into a log or an issue. **Private keys are blocks, not headers.** The header on its own (in documentation, a write-up about scanners, or this file) is not reported. A key is reported, on its header line, when key material follows: at least 64 base64 characters between the header and its matching `END` marker (blank lines, and RFC 1421 / PGP armor header lines such as `Proc-Type:` or `Version:`, are allowed), or, when the `END` marker is missing because a log cut the block off, at least 200 base64 characters straight after the header. Line breaks written as `\n` or `\r\n` inside one line (a JSON log message) are read as line breaks. The check looks at most 16 KB past a header and never past the next header, so its cost stays linear.
 
@@ -202,6 +215,7 @@ measureProject(".", { longFunctionDirs: ["src/core"] });
 
 - **Secrets are pattern matches.** The scanner knows a fixed set of well-known key shapes; it has no entropy rule and does not verify a key is live. It will miss a secret with no recognisable shape and may flag a harmless string that has one (use `guardrails:allow`). It reads the current files, not git history; a secret that was committed and later removed is not found.
 - **What the secret scan folds, and what it does not.** Invisible format characters (zero-width spaces and joiners, soft hyphens, bidirectional controls) are removed and full-width and other compatibility forms are folded before matching, so a key hidden that way is still found. It does **not** catch: a key written with look-alike letters from another script (for example a Cyrillic `ѕ`); base64, hex or otherwise encoded keys, including a single URL-encoded (`%2D`) or JSON-escaped (`\u002d`) character; a key split across a string concatenation, two lines or two files; UTF-16 without a byte-order mark, or UTF-32; files over 5 MB; and anything in an untracked file unless `--all` is given. A line carrying `guardrails:allow` (or a reasoned `secret-scan: allow …`) is never reported, whoever wrote the marker. A private key whose body is under 64 characters (or under 200 when cut off) is not reported, and neither is one whose body is interrupted by anything but blank lines and armor header lines. Most of these evasions also break the key for real use, but a program can reassemble it at run time, and a determined person can hide a secret from any pattern scanner. For history, verification and a far larger rule set, use a dedicated scanner (see Prior art).
+- **Placeholder rules trade a little recall for a quiet CI step.** A credential that is nothing but lowercase words joined by `-`, `_` or `.` (no digit, no capital) is treated as a stand-in and not reported. None of the key shapes this tool knows looks like that, but a hand-made token could. AWS's published example access key id and sample values in `.env.example` files are still reported; waive them with `guardrails:allow`.
 - **A commit hook can be skipped.** `--staged` checks what git is about to commit, but `git commit --no-verify` skips any hook, hooks are not part of a clone, and commit messages and branch names are not scanned. Treat it as a guard against accidents and keep `secrets` in CI as the gate. Staged files are scanned as stored in git, so a Git LFS file is seen as its pointer, not its contents.
 - **Dead exports are a static approximation.** Dynamic access (`mod[name]`) and a namespace passed to another function are treated as using everything. Scope resolution reads the syntax tree only: it does not know globals, declaration merging across files or `with`, and it counts a read inside a JSDoc comment as nothing. `command-only` matches a registered command's name against export names anywhere in the analysed files; it does not know which file the command's handler lives in, and a command whose id differs from the export's name is not recognised. It does not read `package.json` `exports`; pass entry points yourself. Only relative imports are followed, so path aliases (`@/…`) and workspace packages importing each other by name are not resolved: a symbol used only through an alias will be reported as unused.
 - **`dead-exports` reads ES `export` only.** CommonJS `module.exports = …` and `exports.name = …` are not exports it examines, so a pure CommonJS package reports nothing (and exits 0) however much of it is unused. It still follows `require()` calls from TypeScript or ES-module files into what they load.

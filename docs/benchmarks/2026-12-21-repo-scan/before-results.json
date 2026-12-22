@@ -1,0 +1,2640 @@
+{
+  "tool": "sovereign-repo-guardrails",
+  "version": "0.2.1",
+  "toolCommit": "1b2f884c0a11f2fd04a25e23adb13fd1942b84a7",
+  "toolDirty": false,
+  "node": "v24.24.0",
+  "cli": "before-dist/bin.js",
+  "ranAt": "2026-12-22T00:17:47.069Z",
+  "results": [
+    {
+      "repo": "vercel/ai",
+      "sha": "c3e7b1f5833d72e39493e5acd38c077b9a153af2",
+      "secrets": {
+        "exit": 1,
+        "ms": 1250,
+        "filesScanned": 11308,
+        "filesSkipped": 124,
+        "findings": [
+          {
+            "file": "content/providers/03-observability/axiom.mdx",
+            "line": 40,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/amazon-bedrock/src/amazon-bedrock-sigv4-fetch.test.ts",
+            "line": 620,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/amazon-bedrock/src/amazon-bedrock-sigv4-fetch.test.ts",
+            "line": 637,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/amazon-bedrock/src/amazon-bedrock-sigv4-fetch.test.ts",
+            "line": 664,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/amazon-bedrock/src/amazon-bedrock-sigv4-fetch.test.ts",
+            "line": 689,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/amazon-bedrock/src/amazon-bedrock-sigv4-fetch.test.ts",
+            "line": 772,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/gateway/src/gateway-provider.test.ts",
+            "line": 1559,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/google/src/interactions/google-interactions-language-model.test.ts",
+            "line": 53,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/harness-acp/src/acp-harness.test.ts",
+            "line": 1024,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/harness-acp/src/acp-harness.test.ts",
+            "line": 1208,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/harness-codex/src/codex-auth.test.ts",
+            "line": 808,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/harness-codex/src/codex-auth.test.ts",
+            "line": 830,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/harness-cursor/src/cursor-harness.test.ts",
+            "line": 126,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/harness-deepagents/src/deepagents-auth.test.ts",
+            "line": 222,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/harness-deepagents/src/deepagents-auth.test.ts",
+            "line": 264,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/harness-deepagents/src/deepagents-harness.test.ts",
+            "line": 551,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/harness-deepagents/src/deepagents-harness.test.ts",
+            "line": 624,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/harness-deepagents/src/deepagents-harness.test.ts",
+            "line": 629,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/harness-grok-build/src/grok-build-harness.test.ts",
+            "line": 202,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/harness/src/v1/harness-v1-network-sandbox-session.test-d.ts",
+            "line": 75,
+            "kind": "bearer-token",
+            "production": true
+          },
+          {
+            "file": "packages/mcp/src/tool/mcp-http-transport.test.ts",
+            "line": 1267,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/sandbox-vercel/src/vercel-sandbox.test.ts",
+            "line": 449,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/sandbox-vercel/src/vercel-sandbox.test.ts",
+            "line": 470,
+            "kind": "bearer-token",
+            "production": false
+          }
+        ]
+      },
+      "ratchet": {
+        "ms": 4504,
+        "sourceDirs": 96,
+        "totals": {
+          "emptyCatch": 155,
+          "requireInFunction": 3,
+          "longFunction": 3415,
+          "dangerousCall": 32
+        }
+      }
+    },
+    {
+      "repo": "langchain-ai/langchainjs",
+      "sha": "892c45f03ec06735b96de80432bd62eebef43435",
+      "secrets": {
+        "exit": 1,
+        "ms": 466,
+        "filesScanned": 2782,
+        "filesSkipped": 21,
+        "findings": [
+          {
+            "file": "examples/.env.example",
+            "line": 1,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 2,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 3,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 4,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 7,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 8,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 9,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 21,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 24,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 31,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 34,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 35,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 36,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 37,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 39,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 40,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 44,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 48,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 52,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 57,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 62,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 63,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 64,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 65,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 69,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 71,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 72,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 73,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 76,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 77,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 78,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 81,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 87,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 90,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/.env.example",
+            "line": 91,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "libs/langchain/src/agents/middleware/tests/pii.test.ts",
+            "line": 735,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "libs/providers/langchain-google/src/clients/tests/node.test.ts",
+            "line": 47,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "libs/providers/langchain-openai/src/chat_models/tests/responses.test.ts",
+            "line": 121,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "libs/providers/langchain-openai/src/chat_models/tests/responses.test.ts",
+            "line": 132,
+            "kind": "bearer-token",
+            "production": false
+          }
+        ]
+      },
+      "ratchet": {
+        "ms": 2175,
+        "sourceDirs": 51,
+        "totals": {
+          "emptyCatch": 32,
+          "requireInFunction": 0,
+          "longFunction": 800,
+          "dangerousCall": 7
+        }
+      }
+    },
+    {
+      "repo": "openai/openai-node",
+      "sha": "2e91126c0ce6dfd7b27e6b3d9832fbbfc79f1b3b",
+      "secrets": {
+        "exit": 1,
+        "ms": 408,
+        "filesScanned": 1421,
+        "filesSkipped": 10,
+        "findings": [
+          {
+            "file": "tests/auth/workload-identity-access-token-privacy.test.ts",
+            "line": 510,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/auth/x509-transport.test.ts",
+            "line": 875,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/auth/x509-transport.test.ts",
+            "line": 886,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/bedrock-websocket-security.test.ts",
+            "line": 313,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/bedrock-websocket-security.test.ts",
+            "line": 355,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/bedrock-websocket-security.test.ts",
+            "line": 401,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/http-credential-isolation.test.ts",
+            "line": 65,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/http-credential-isolation.test.ts",
+            "line": 67,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/azure.test.ts",
+            "line": 311,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/bedrock-provider-bearer-cancellation.test.ts",
+            "line": 756,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/bedrock.test.ts",
+            "line": 545,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/responsesWebSocket.test.ts",
+            "line": 131,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/responsesWebSocket.test.ts",
+            "line": 140,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/retry-observers.test.ts",
+            "line": 562,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/retry-observers.test.ts",
+            "line": 606,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/workload-identity.test.ts",
+            "line": 93,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/workload-identity.test.ts",
+            "line": 110,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/workload-identity.test.ts",
+            "line": 121,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/workload-identity.test.ts",
+            "line": 122,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/x509-workload-identity.test.ts",
+            "line": 116,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/x509-workload-identity.test.ts",
+            "line": 154,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/x509-workload-identity.test.ts",
+            "line": 698,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/x509-workload-identity.test.ts",
+            "line": 720,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/x509-workload-identity.test.ts",
+            "line": 776,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/x509-workload-identity.test.ts",
+            "line": 1028,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/x509-workload-identity.test.ts",
+            "line": 1029,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/x509-workload-identity.test.ts",
+            "line": 1030,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/x509-workload-identity.test.ts",
+            "line": 1031,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/x509-workload-lifecycle.test.ts",
+            "line": 76,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/x509-workload-lifecycle.test.ts",
+            "line": 77,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/x509-workload-lifecycle.test.ts",
+            "line": 78,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/x509-workload-lifecycle.test.ts",
+            "line": 377,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/x509-workload-request-boundaries.test.ts",
+            "line": 711,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/x509-workload-review-regressions.test.ts",
+            "line": 199,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/x509-workload-review-regressions.test.ts",
+            "line": 834,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/lib/x509-workload-review-regressions.test.ts",
+            "line": 842,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/log-redaction-bounds.test.ts",
+            "line": 24,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/realtime-wire-lifecycle.test.ts",
+            "line": 359,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/realtime-wire-lifecycle.test.ts",
+            "line": 433,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/responses-websocket-function-api-key.test.ts",
+            "line": 61,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/responses-websocket-function-api-key.test.ts",
+            "line": 69,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/responses-websocket-function-api-key.test.ts",
+            "line": 181,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/responses-websocket-function-api-key.test.ts",
+            "line": 188,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/responses-websocket-hook-credentials.test.ts",
+            "line": 168,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/responses-websocket-hook-credentials.test.ts",
+            "line": 169,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/responses-websocket-hook-credentials.test.ts",
+            "line": 265,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/responses-websocket-hook-credentials.test.ts",
+            "line": 266,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/responses-websocket-legacy-header-casing.test.ts",
+            "line": 39,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/responses-websocket-legacy-header-casing.test.ts",
+            "line": 55,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/responses-websocket-reconnect-credentials.test.ts",
+            "line": 452,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/responses-websocket-reconnect-credentials.test.ts",
+            "line": 453,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/responses-websocket-transport-credential-transform.test.ts",
+            "line": 69,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/responses-websocket-transport-credential-transform.test.ts",
+            "line": 80,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/responses-websocket-transport-credential-transform.test.ts",
+            "line": 83,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/responses-websocket-transport-credential-transform.test.ts",
+            "line": 87,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/responses-websocket-transport-credential-transform.test.ts",
+            "line": 117,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/responses-websocket-transport-credential-transform.test.ts",
+            "line": 118,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "tests/responses-websocket-wrapped-credential-hook.test.ts",
+            "line": 285,
+            "kind": "bearer-token",
+            "production": false
+          }
+        ]
+      },
+      "ratchet": {
+        "ms": 876,
+        "sourceDirs": 2,
+        "totals": {
+          "emptyCatch": 33,
+          "requireInFunction": 2,
+          "longFunction": 59,
+          "dangerousCall": 2
+        }
+      }
+    },
+    {
+      "repo": "anthropics/anthropic-sdk-typescript",
+      "sha": "56c4595c20485ef3533ff79cbf2e24b30984a6c1",
+      "secrets": {
+        "exit": 1,
+        "ms": 243,
+        "filesScanned": 1205,
+        "filesSkipped": 7,
+        "findings": [
+          {
+            "file": "packages/aws-sdk/tests/open-telemetry.test.ts",
+            "line": 39,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/bedrock-sdk/tests/open-telemetry.test.ts",
+            "line": 151,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/bedrock-sdk/tests/open-telemetry.test.ts",
+            "line": 152,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "tests/middleware.test.ts",
+            "line": 51,
+            "kind": "bearer-token",
+            "production": false
+          }
+        ]
+      },
+      "ratchet": {
+        "ms": 734,
+        "sourceDirs": 6,
+        "totals": {
+          "emptyCatch": 16,
+          "requireInFunction": 0,
+          "longFunction": 18,
+          "dangerousCall": 3
+        }
+      }
+    },
+    {
+      "repo": "modelcontextprotocol/typescript-sdk",
+      "sha": "be37b5cdb5842d3ba256162956489f1fdc06ab3a",
+      "secrets": {
+        "exit": 1,
+        "ms": 303,
+        "filesScanned": 1395,
+        "filesSkipped": 0,
+        "findings": [
+          {
+            "file": "packages/client/test/client/streamableHttp.test.ts",
+            "line": 1109,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/client/test/client/streamableHttp.test.ts",
+            "line": 1166,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "test/e2e/scenarios/client-auth.test.ts",
+            "line": 2576,
+            "kind": "bearer-token",
+            "production": false
+          }
+        ]
+      },
+      "ratchet": {
+        "ms": 679,
+        "sourceDirs": 10,
+        "totals": {
+          "emptyCatch": 38,
+          "requireInFunction": 0,
+          "longFunction": 50,
+          "dangerousCall": 3
+        }
+      }
+    },
+    {
+      "repo": "openai/openai-agents-js",
+      "sha": "7b77677e246236b012d8d9af890b46533f7ba7e9",
+      "secrets": {
+        "exit": 1,
+        "ms": 345,
+        "filesScanned": 1708,
+        "filesSkipped": 7,
+        "findings": [
+          {
+            "file": "packages/agents-openai/test/agentToolTransport.test.ts",
+            "line": 140,
+            "kind": "bearer-token",
+            "production": false
+          }
+        ]
+      },
+      "ratchet": {
+        "ms": 938,
+        "sourceDirs": 12,
+        "totals": {
+          "emptyCatch": 50,
+          "requireInFunction": 0,
+          "longFunction": 168,
+          "dangerousCall": 8
+        }
+      }
+    },
+    {
+      "repo": "google-gemini/gemini-cli",
+      "sha": "153967b395520a79fb9c1839eaa47c0fb73764c0",
+      "secrets": {
+        "exit": 1,
+        "ms": 623,
+        "filesScanned": 3055,
+        "filesSkipped": 32,
+        "findings": [
+          {
+            "file": "packages/cli/src/utils/gitUtils.test.ts",
+            "line": 84,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/cli/src/utils/gitUtils.test.ts",
+            "line": 91,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/agents/auth-provider/oauth2-provider.test.ts",
+            "line": 315,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/services/environmentSanitization.test.ts",
+            "line": 123,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/services/environmentSanitization.test.ts",
+            "line": 124,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/services/environmentSanitization.test.ts",
+            "line": 125,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/services/environmentSanitization.test.ts",
+            "line": 126,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/services/environmentSanitization.test.ts",
+            "line": 127,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/services/environmentSanitization.test.ts",
+            "line": 128,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/services/environmentSanitization.test.ts",
+            "line": 130,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/services/environmentSanitization.test.ts",
+            "line": 136,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/services/environmentSanitization.test.ts",
+            "line": 137,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/services/environmentSanitization.test.ts",
+            "line": 141,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/services/environmentSanitization.test.ts",
+            "line": 142,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/services/environmentSanitization.test.ts",
+            "line": 143,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/services/environmentSanitization.test.ts",
+            "line": 144,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/services/environmentSanitization.test.ts",
+            "line": 221,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/services/environmentSanitization.test.ts",
+            "line": 238,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/services/environmentSanitization.test.ts",
+            "line": 257,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/services/environmentSanitization.test.ts",
+            "line": 270,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/services/environmentSanitization.test.ts",
+            "line": 366,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/services/sandboxManager.test.ts",
+            "line": 262,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/telemetry/sanitize.test.ts",
+            "line": 519,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/tools/mcp-client.test.ts",
+            "line": 3266,
+            "kind": "bearer-token",
+            "production": false
+          }
+        ]
+      },
+      "ratchet": {
+        "ms": 3149,
+        "sourceDirs": 9,
+        "totals": {
+          "emptyCatch": 289,
+          "requireInFunction": 5,
+          "longFunction": 2158,
+          "dangerousCall": 79
+        }
+      }
+    },
+    {
+      "repo": "cline/cline",
+      "sha": "9989d14323e87ca176c90916100e9437751b9129",
+      "secrets": {
+        "exit": 1,
+        "ms": 710,
+        "filesScanned": 4387,
+        "filesSkipped": 199,
+        "findings": [
+          {
+            "file": "apps/cli/src/connectors/adapters/slack.test.ts",
+            "line": 323,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "apps/cli/src/connectors/adapters/slack.test.ts",
+            "line": 338,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "apps/vscode/src/sdk/model-catalog/fingerprint.test.ts",
+            "line": 139,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "apps/vscode/src/sdk/model-catalog/fingerprint.test.ts",
+            "line": 147,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "apps/vscode/src/shared/remote-config/__tests__/schema.test.ts",
+            "line": 35,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "apps/vscode/src/shared/remote-config/__tests__/schema.test.ts",
+            "line": 45,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "apps/vscode/src/shared/remote-config/__tests__/schema.test.ts",
+            "line": 64,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "apps/vscode/src/shared/remote-config/__tests__/schema.test.ts",
+            "line": 86,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "apps/vscode/src/shared/remote-config/__tests__/schema.test.ts",
+            "line": 97,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "apps/vscode/src/shared/remote-config/__tests__/schema.test.ts",
+            "line": 108,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "apps/vscode/src/shared/remote-config/__tests__/schema.test.ts",
+            "line": 118,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "apps/vscode/src/shared/remote-config/__tests__/schema.test.ts",
+            "line": 137,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "apps/vscode/src/shared/remote-config/__tests__/schema.test.ts",
+            "line": 176,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "apps/vscode/src/shared/remote-config/__tests__/schema.test.ts",
+            "line": 209,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "apps/vscode/src/shared/remote-config/__tests__/schema.test.ts",
+            "line": 231,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "apps/vscode/src/shared/remote-config/__tests__/schema.test.ts",
+            "line": 765,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "docs/enterprise-solutions/monitoring/prompt-storage.mdx",
+            "line": 93,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "sdk/packages/shared/src/remote-config/schema.test.ts",
+            "line": 34,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "sdk/packages/shared/src/remote-config/schema.test.ts",
+            "line": 44,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "sdk/packages/shared/src/remote-config/schema.test.ts",
+            "line": 57,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "sdk/packages/shared/src/remote-config/schema.test.ts",
+            "line": 76,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "sdk/packages/shared/src/remote-config/schema.test.ts",
+            "line": 117,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "sdk/packages/shared/src/remote-config/schema.test.ts",
+            "line": 138,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "sdk/packages/shared/src/remote-config/schema.test.ts",
+            "line": 154,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "sdk/packages/shared/src/remote-config/schema.test.ts",
+            "line": 753,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "sdk/packages/shared/src/remote-config/schema.test.ts",
+            "line": 940,
+            "kind": "provider-key",
+            "production": false
+          }
+        ]
+      },
+      "ratchet": {
+        "ms": 3573,
+        "sourceDirs": 12,
+        "totals": {
+          "emptyCatch": 308,
+          "requireInFunction": 16,
+          "longFunction": 1243,
+          "dangerousCall": 122
+        }
+      }
+    },
+    {
+      "repo": "continuedev/continue",
+      "sha": "5522c6f44ca0ac3528b37244818fbfa39b5af470",
+      "secrets": {
+        "exit": 1,
+        "ms": 629,
+        "filesScanned": 2747,
+        "filesSkipped": 311,
+        "findings": [
+          {
+            "file": "extensions/cli/src/util/apiKeyValidation.test.ts",
+            "line": 12,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/continue-sdk/openapi.yaml",
+            "line": 515,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/continue-sdk/typescript/src/Continue.ts",
+            "line": 18,
+            "kind": "bearer-token",
+            "production": true
+          },
+          {
+            "file": "packages/fetch/src/fetch.e2e.test.ts",
+            "line": 102,
+            "kind": "private-key",
+            "production": false
+          }
+        ]
+      },
+      "ratchet": {
+        "ms": 1110,
+        "sourceDirs": 13,
+        "totals": {
+          "emptyCatch": 45,
+          "requireInFunction": 3,
+          "longFunction": 447,
+          "dangerousCall": 63
+        }
+      }
+    },
+    {
+      "repo": "mastra-ai/mastra",
+      "sha": "2429bb9935ba6c097065aee8ef4e6ba3d37d4388",
+      "secrets": {
+        "exit": 1,
+        "ms": 5255,
+        "filesScanned": 28673,
+        "filesSkipped": 110,
+        "findings": [
+          {
+            "file": "auth/google/src/index.test.ts",
+            "line": 654,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "channels/slack/src/provider.test.ts",
+            "line": 205,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "channels/slack/src/provider.test.ts",
+            "line": 207,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "docs/.env.example",
+            "line": 3,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "docs/src/content/en/integrations/channels/slack.mdx",
+            "line": 257,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "docs/src/factory/configure/slack.mdx",
+            "line": 105,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "mastracode/factory/src/integrations/github/sandbox-scenario.test.ts",
+            "line": 48,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "mastracode/factory/src/integrations/platform/platform-connect.test.ts",
+            "line": 175,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "mastracode/web/.env.schema",
+            "line": 119,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "mastracode/web/.env.schema",
+            "line": 370,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "packages/cli/src/commands/worker/WorkerBundler.test.ts",
+            "line": 160,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/cli/src/commands/worker/WorkerBundler.test.ts",
+            "line": 173,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/connect/src/__tests__/channels.test.ts",
+            "line": 6,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/connect/src/__tests__/slack-channel-tools.test.ts",
+            "line": 118,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/connect/src/__tests__/slack-channel-tools.test.ts",
+            "line": 126,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/connect/src/__tests__/slack-channel-tools.test.ts",
+            "line": 136,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/connect/src/__tests__/slack-channel-tools.test.ts",
+            "line": 210,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/connect/src/__tests__/slack-channel-tools.test.ts",
+            "line": 215,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/connect/src/__tests__/slack-channel-tools.test.ts",
+            "line": 222,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/connect/src/__tests__/slack-channel-tools.test.ts",
+            "line": 249,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/connect/src/__tests__/slack-channel-tools.test.ts",
+            "line": 342,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/connect/src/__tests__/slack-channel-tools.test.ts",
+            "line": 372,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/connect/src/__tests__/slack-channel-tools.test.ts",
+            "line": 396,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/connect/src/__tests__/slack-channel-tools.test.ts",
+            "line": 424,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/connect/src/__tests__/slack-direct-proxy.test.ts",
+            "line": 7,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/processors/processors/regex-filter.test.ts",
+            "line": 921,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "packages/core/src/processors/processors/regex-filter.test.ts",
+            "line": 931,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/playground-ui/src/ds/components/ChatShell/chat-shell.stories.tsx",
+            "line": 31,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "packages/playground-ui/src/ds/components/Notice/notice.stories.tsx",
+            "line": 154,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "stores/_test-utils/src/domains/channels/data.ts",
+            "line": 15,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "templates/template-customer-refund-agent/test/unit/phase007-release-scripts.test.ts",
+            "line": 200,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "templates/template-security-scanner/docker/gateway/policy.py",
+            "line": 279,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "templates/template-security-scanner/references/wstg/WSTG-INFO-05.md",
+            "line": 111,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "templates/template-security-scanner/scripts/runtime/verify-readonly.py",
+            "line": 39,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "templates/template-security-scanner/tests/gateway_policy_test.py",
+            "line": 128,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "templates/template-security-scanner/tests/lab/server.py",
+            "line": 349,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "templates/template-vendor-risk-questionnaire/tests/integration/observability.test.ts",
+            "line": 100,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "templates/template-vendor-risk-questionnaire/tests/integration/review.test.ts",
+            "line": 174,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "templates/template-vendor-risk-questionnaire/tests/integration/review.test.ts",
+            "line": 188,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "templates/template-vendor-risk-questionnaire/tests/security/completion.test.ts",
+            "line": 29,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "templates/template-vendor-risk-questionnaire/tests/security/completion.test.ts",
+            "line": 32,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "templates/template-vendor-risk-questionnaire/tests/security/completion.test.ts",
+            "line": 34,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "templates/template-vendor-risk-questionnaire/tests/security/completion.test.ts",
+            "line": 37,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "templates/template-vendor-risk-questionnaire/tests/security/completion.test.ts",
+            "line": 88,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "templates/template-vendor-risk-questionnaire/tests/security/completion.test.ts",
+            "line": 94,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "templates/template-vendor-risk-questionnaire/tests/security/completion.test.ts",
+            "line": 96,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "templates/template-vendor-risk-questionnaire/tests/security/completion.test.ts",
+            "line": 117,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "templates/template-vendor-risk-questionnaire/tests/security/completion.test.ts",
+            "line": 150,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "templates/template-vendor-risk-questionnaire/tests/security/review.test.ts",
+            "line": 105,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "templates/template-vendor-risk-questionnaire/tests/security/review.test.ts",
+            "line": 152,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "templates/template-vendor-risk-questionnaire/tests/security/telemetry.test.ts",
+            "line": 18,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "workspaces/daytona/.env.example",
+            "line": 18,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "workspaces/gcs/.env.example",
+            "line": 10,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "workspaces/modal/.env.example",
+            "line": 1,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "workspaces/modal/.env.example",
+            "line": 2,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "workspaces/s3/src/filesystem/index.test.ts",
+            "line": 290,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "workspaces/s3/src/filesystem/index.test.ts",
+            "line": 296,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "workspaces/s3/src/filesystem/index.test.ts",
+            "line": 304,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "workspaces/s3/src/filesystem/index.test.ts",
+            "line": 318,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "workspaces/s3/src/filesystem/index.test.ts",
+            "line": 637,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "workspaces/s3/src/filesystem/index.test.ts",
+            "line": 651,
+            "kind": "provider-key",
+            "production": false
+          }
+        ]
+      },
+      "ratchet": {
+        "ms": 22326,
+        "sourceDirs": 205,
+        "totals": {
+          "emptyCatch": 1243,
+          "requireInFunction": 25,
+          "longFunction": 9574,
+          "dangerousCall": 472
+        }
+      }
+    },
+    {
+      "repo": "colinhacks/zod",
+      "sha": "a68a1aee7b3b4c189bac19680dd6f0a1ac9e9e9f",
+      "secrets": {
+        "exit": 0,
+        "ms": 284,
+        "filesScanned": 696,
+        "filesSkipped": 52,
+        "findings": []
+      },
+      "ratchet": {
+        "ms": 1020,
+        "sourceDirs": 3,
+        "totals": {
+          "emptyCatch": 30,
+          "requireInFunction": 0,
+          "longFunction": 119,
+          "dangerousCall": 1
+        }
+      },
+      "deadExports": {
+        "ms": 1362,
+        "entries": 74,
+        "byCategory": {
+          "own-file-only": 9,
+          "tests-only": 1,
+          "unused": 15
+        },
+        "items": [
+          {
+            "file": "packages/zod/src/v4/classic/deep-partial.ts",
+            "name": "DeepPartial",
+            "line": 7,
+            "category": "own-file-only"
+          },
+          {
+            "file": "packages/zod/src/v4/core/json-schema-generator.ts",
+            "name": "EmitParams",
+            "line": 20,
+            "category": "own-file-only"
+          },
+          {
+            "file": "packages/zod/src/v4/core/standard-schema.ts",
+            "name": "StandardTypedV1",
+            "line": 2,
+            "category": "own-file-only"
+          },
+          {
+            "file": "packages/zod/src/v4/core/standard-schema.ts",
+            "name": "StandardSchemaWithJSON",
+            "line": 157,
+            "category": "tests-only"
+          },
+          {
+            "file": "packages/zod/src/v4/core/visit.ts",
+            "name": "VisitFn",
+            "line": 17,
+            "category": "own-file-only"
+          },
+          {
+            "file": "packages/zod/src/v4/core/visit.ts",
+            "name": "VisitHandlers",
+            "line": 18,
+            "category": "own-file-only"
+          },
+          {
+            "file": "packages/zod/src/v4/core/zsf.ts",
+            "name": "$ZSF",
+            "line": 5,
+            "category": "own-file-only"
+          },
+          {
+            "file": "packages/zod/src/v4/core/zsf.ts",
+            "name": "$ZSFString",
+            "line": 14,
+            "category": "unused"
+          },
+          {
+            "file": "packages/zod/src/v4/core/zsf.ts",
+            "name": "NumberTypes",
+            "line": 21,
+            "category": "own-file-only"
+          },
+          {
+            "file": "packages/zod/src/v4/core/zsf.ts",
+            "name": "$ZSFNumber",
+            "line": 23,
+            "category": "unused"
+          },
+          {
+            "file": "packages/zod/src/v4/core/zsf.ts",
+            "name": "$ZSFBoolean",
+            "line": 31,
+            "category": "unused"
+          },
+          {
+            "file": "packages/zod/src/v4/core/zsf.ts",
+            "name": "$ZSFNull",
+            "line": 35,
+            "category": "unused"
+          },
+          {
+            "file": "packages/zod/src/v4/core/zsf.ts",
+            "name": "$ZSFUndefined",
+            "line": 39,
+            "category": "unused"
+          },
+          {
+            "file": "packages/zod/src/v4/core/zsf.ts",
+            "name": "$ZSFOptional",
+            "line": 43,
+            "category": "unused"
+          },
+          {
+            "file": "packages/zod/src/v4/core/zsf.ts",
+            "name": "$ZSFNever",
+            "line": 48,
+            "category": "unused"
+          },
+          {
+            "file": "packages/zod/src/v4/core/zsf.ts",
+            "name": "$ZSFAny",
+            "line": 52,
+            "category": "unused"
+          },
+          {
+            "file": "packages/zod/src/v4/core/zsf.ts",
+            "name": "$ZSFEnum",
+            "line": 57,
+            "category": "unused"
+          },
+          {
+            "file": "packages/zod/src/v4/core/zsf.ts",
+            "name": "$ZSFArray",
+            "line": 62,
+            "category": "unused"
+          },
+          {
+            "file": "packages/zod/src/v4/core/zsf.ts",
+            "name": "$ZSFObject",
+            "line": 75,
+            "category": "unused"
+          },
+          {
+            "file": "packages/zod/src/v4/core/zsf.ts",
+            "name": "$ZSFLiteral",
+            "line": 90,
+            "category": "own-file-only"
+          },
+          {
+            "file": "packages/zod/src/v4/core/zsf.ts",
+            "name": "$ZSFUnion",
+            "line": 96,
+            "category": "unused"
+          },
+          {
+            "file": "packages/zod/src/v4/core/zsf.ts",
+            "name": "$ZSFIntersection",
+            "line": 101,
+            "category": "unused"
+          },
+          {
+            "file": "packages/zod/src/v4/core/zsf.ts",
+            "name": "$ZSFMap",
+            "line": 106,
+            "category": "unused"
+          },
+          {
+            "file": "packages/zod/src/v4/core/zsf.ts",
+            "name": "$ZSFConditional",
+            "line": 112,
+            "category": "unused"
+          },
+          {
+            "file": "packages/zod/src/v4/mini/deep-partial.ts",
+            "name": "DeepPartial",
+            "line": 7,
+            "category": "own-file-only"
+          }
+        ]
+      }
+    },
+    {
+      "repo": "trpc/trpc",
+      "sha": "cc244082da130563811707d8d3bd0bbfef1c99dd",
+      "secrets": {
+        "exit": 1,
+        "ms": 227,
+        "filesScanned": 1903,
+        "filesSkipped": 13,
+        "findings": [
+          {
+            "file": "examples/.experimental/next-app-dir/.env",
+            "line": 1,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "examples/tanstack-start-sse-chat/.env.example",
+            "line": 5,
+            "kind": "env-assignment",
+            "production": false
+          }
+        ]
+      },
+      "ratchet": {
+        "ms": 710,
+        "sourceDirs": 10,
+        "totals": {
+          "emptyCatch": 14,
+          "requireInFunction": 1,
+          "longFunction": 110,
+          "dangerousCall": 2
+        }
+      }
+    },
+    {
+      "repo": "langgenius/dify",
+      "sha": "63fae5a9c27295245d3bcddfae478d5964ee3d7b",
+      "secrets": {
+        "exit": 1,
+        "ms": 2753,
+        "filesScanned": 19590,
+        "filesSkipped": 128,
+        "findings": [
+          {
+            "file": "api/.env.example",
+            "line": 76,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 95,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 115,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 197,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 214,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 219,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 330,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 332,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 338,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 347,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 356,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 368,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 378,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 393,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 398,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 410,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 416,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 423,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 445,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 450,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 451,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 472,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 474,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 484,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 492,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 519,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 525,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 533,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 542,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 571,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 584,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 608,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 610,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 630,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 637,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 688,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 803,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 817,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 822,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 874,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 875,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 876,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 877,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/.env.example",
+            "line": 878,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/pytest.ini",
+            "line": 7,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "api/pytest.ini",
+            "line": 30,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/containers/controllers/console/workspace/test_im_contact_sync_delivery.py",
+            "line": 136,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 4,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 27,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 30,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 39,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 46,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 71,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 73,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 80,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 93,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 94,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 96,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 113,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 114,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 125,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 140,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 142,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 159,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 166,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 206,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 232,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 237,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 247,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 248,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 249,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/e2e_tests/middleware/.env.example",
+            "line": 250,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "api/tests/helpers/unit/core/human_input_v2/slack.py",
+            "line": 154,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "api/tests/unit_tests/core/human_input_v2/im_provider/test_contracts.py",
+            "line": 43,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "api/tests/unit_tests/core/human_input_v2/im_provider/test_contracts.py",
+            "line": 54,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "api/tests/unit_tests/core/human_input_v2/im_provider/test_contracts.py",
+            "line": 68,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "api/tests/unit_tests/core/human_input_v2/im_provider/test_feishu_lark_sdk_boundary.py",
+            "line": 667,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "api/tests/unit_tests/core/human_input_v2/im_provider/test_feishu_lark_sdk_boundary.py",
+            "line": 671,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "api/tests/unit_tests/core/human_input_v2/im_provider/test_lark_sdk_boundary.py",
+            "line": 272,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "api/tests/unit_tests/core/human_input_v2/im_provider/test_ms_teams_adapter.py",
+            "line": 345,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "api/tests/unit_tests/core/human_input_v2/im_provider/test_ms_teams_sdk_boundary.py",
+            "line": 472,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "api/tests/unit_tests/core/human_input_v2/im_provider/test_slack_adapter.py",
+            "line": 145,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "api/tests/unit_tests/core/human_input_v2/im_provider/test_slack_requirement_conformance.py",
+            "line": 82,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "api/tests/unit_tests/core/human_input_v2/im_provider/test_slack_sdk_boundary.py",
+            "line": 294,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "api/tests/unit_tests/services/human_input_v2/im_message_inbox/test_provider_composition.py",
+            "line": 94,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "api/tests/unit_tests/services/human_input_v2/test_im_channel_service.py",
+            "line": 94,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "api/tests/unit_tests/services/human_input_v2/test_im_provider_adapter.py",
+            "line": 37,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "api/tests/unit_tests/services/knowledge/external/test_service.py",
+            "line": 509,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "api/tests/unit_tests/services/knowledge_fs/test_lifecycle_remote_http.py",
+            "line": 114,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "api/tests/unit_tests/services/knowledge_fs/test_lifecycle_remote_http.py",
+            "line": 385,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "api/tests/unit_tests/services/knowledge_fs/test_product_dto.py",
+            "line": 1406,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "api/tests/unit_tests/services/knowledge_fs/test_product_dto.py",
+            "line": 1410,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "api/tests/unit_tests/services/knowledge_fs/test_product_remote_http.py",
+            "line": 508,
+            "kind": "bearer-token",
+            "production": false
+          },
+          {
+            "file": "api/tests/unit_tests/services/test_knowledge_fs_capability.py",
+            "line": 40,
+            "kind": "private-key",
+            "production": false
+          },
+          {
+            "file": "cli/test/fixtures/tls/key.pem",
+            "line": 1,
+            "kind": "private-key",
+            "production": false
+          },
+          {
+            "file": "dify-agent-runtime/internal/tunnel/tunnel_test.go",
+            "line": 861,
+            "kind": "bearer-token",
+            "production": true
+          },
+          {
+            "file": "dify-agent/tests/local/dify_agent/layers/shell/test_layer.py",
+            "line": 1196,
+            "kind": "provider-key",
+            "production": false
+          },
+          {
+            "file": "web/.env.example",
+            "line": 86,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "web/.env.example",
+            "line": 88,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "web/.env.example",
+            "line": 120,
+            "kind": "env-assignment",
+            "production": false
+          },
+          {
+            "file": "web/features/human-input/public/__tests__/real-upload.spec.ts",
+            "line": 52,
+            "kind": "bearer-token",
+            "production": false
+          }
+        ]
+      },
+      "ratchet": {
+        "ms": 793,
+        "sourceDirs": 9,
+        "totals": {
+          "emptyCatch": 9,
+          "requireInFunction": 0,
+          "longFunction": 128,
+          "dangerousCall": 2
+        }
+      }
+    },
+    {
+      "repo": "microsoft/autogen",
+      "sha": "8390985108cb1e3881f5f7297765758d8ad2540c",
+      "secrets": {
+        "exit": 1,
+        "ms": 314,
+        "filesScanned": 1831,
+        "filesSkipped": 6,
+        "findings": [
+          {
+            "file": "python/packages/autogen-ext/src/autogen_ext/tools/mcp/_workbench.py",
+            "line": 179,
+            "kind": "provider-key",
+            "production": true
+          }
+        ]
+      },
+      "ratchet": {
+        "ms": 501,
+        "sourceDirs": 1,
+        "totals": {
+          "emptyCatch": 2,
+          "requireInFunction": 1,
+          "longFunction": 77,
+          "dangerousCall": 0
+        }
+      }
+    },
+    {
+      "repo": "huggingface/transformers.js",
+      "sha": "26ad3dd0b2da6736402454805e665d1c7b6af87a",
+      "secrets": {
+        "exit": 0,
+        "ms": 134,
+        "filesScanned": 793,
+        "filesSkipped": 2,
+        "findings": []
+      },
+      "ratchet": {
+        "ms": 588,
+        "sourceDirs": 2,
+        "totals": {
+          "emptyCatch": 9,
+          "requireInFunction": 0,
+          "longFunction": 29,
+          "dangerousCall": 0
+        }
+      },
+      "deadExports": {
+        "ms": 1119,
+        "entries": 1,
+        "byCategory": {
+          "own-file-only": 1,
+          "tests-only": 7
+        },
+        "items": [
+          {
+            "file": "packages/transformers/src/backends/onnx.js",
+            "name": "getSupportedDevices",
+            "line": 152,
+            "category": "own-file-only"
+          },
+          {
+            "file": "packages/transformers/src/models/registry.js",
+            "name": "MODEL_FOR_SPEECH_SEQ_2_SEQ_MAPPING_NAMES",
+            "line": 190,
+            "category": "tests-only"
+          },
+          {
+            "file": "packages/transformers/src/models/registry.js",
+            "name": "MODEL_FOR_SEQ_TO_SEQ_CAUSAL_LM_MAPPING_NAMES",
+            "line": 251,
+            "category": "tests-only"
+          },
+          {
+            "file": "packages/transformers/src/models/registry.js",
+            "name": "MODEL_FOR_CAUSAL_LM_MAPPING_NAMES",
+            "line": 263,
+            "category": "tests-only"
+          },
+          {
+            "file": "packages/transformers/src/models/registry.js",
+            "name": "MODEL_FOR_VISION_2_SEQ_MAPPING_NAMES",
+            "line": 388,
+            "category": "tests-only"
+          },
+          {
+            "file": "packages/transformers/src/models/registry.js",
+            "name": "CUSTOM_ARCHITECTURES_MAPPING",
+            "line": 663,
+            "category": "tests-only"
+          },
+          {
+            "file": "packages/transformers/src/utils/audio.js",
+            "name": "hanning",
+            "line": 122,
+            "category": "tests-only"
+          },
+          {
+            "file": "packages/transformers/src/utils/audio.js",
+            "name": "hamming",
+            "line": 133,
+            "category": "tests-only"
+          }
+        ]
+      }
+    }
+  ]
+}
