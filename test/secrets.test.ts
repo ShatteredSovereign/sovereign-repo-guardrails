@@ -94,6 +94,43 @@ describe("scanText: what is not a key", () => {
   });
 });
 
+describe("scanText: stand-ins that are not credentials", () => {
+  it.each([
+    ["a run of x after a GitHub prefix", "const t = 'ghp_" + "x".repeat(36) + "';"],
+    ["a run of X after a GitHub prefix", "GITHUB_PERSONAL_ACCESS_TOKEN: 'ghp_" + "X".repeat(30) + "'"],
+    ["a Slack token written as words", "bot_token = 'xoxb-test-bot-token'"],
+    ["a Slack token that ends in a counter", "token: 'xoxb-test-token-2'"],
+    ["a Stripe-shaped key of x", "sk_live_" + "x".repeat(24)],
+    ["a Google-shaped key of x", "AIzaSy" + "x".repeat(33)],
+    ["a bearer value of lowercase words", "expect(h).toBe('Bearer expired-access-token')"],
+    ["a bearer value of words and an underscore", "Authorization: Bearer con_your_api_key_here"],
+    ["a bearer value that is an upper-case constant", "headers.set('x', 'Bearer SECRET_SENTINEL_HEADER_TOKEN')"],
+    ["a bearer value of words ending in a number", "Bearer synthetic-wire-token-1"],
+  ])("does not flag %s", (_label, text) => {
+    expect(scanText("test/a.test.ts", text)).toEqual([]);
+  });
+
+  it.each([
+    ["a bearer value with digits and mixed case", "Bearer " + "a1B2".repeat(8)],
+    ["a bearer value of lowercase letters with no separator", "Bearer " + "abcdefghij".repeat(3)],
+    ["a bearer value of words and a long number", "Bearer synthetic-key-" + "123456"],
+    ["a mixed-case words value", "Bearer Synthetic-Token-" + "Value-Here"],
+    ["an upper-case constant after a provider-key shape", "xoxb-" + "AB".repeat(8)],
+    ["a real-shaped key next to a placeholder", "a='ghp_" + "x".repeat(36) + "' b='ghp_" + "a1B2".repeat(9) + "'"],
+  ])("still flags %s", (_label, text) => {
+    expect(scanText("src/a.ts", text)).toHaveLength(1);
+  });
+
+  it("keeps the AWS documented example key flagged (the README demo depends on it)", () => {
+    expect(scanText("a.ts", "AKIA" + "IOSFODNN7EXAMPLE")).toHaveLength(1);
+  });
+
+  it("compares only the matched text, so a placeholder elsewhere on the line does not hide a key", () => {
+    const line = "Bearer expired-access-token and Bearer " + "a1B2".repeat(8);
+    expect(scanText("a.ts", line)).toEqual([{ file: "a.ts", line: 1, kind: "bearer-token" }]);
+  });
+});
+
 describe("scanText: invisible and look-alike characters", () => {
   const key = fakeSecrets.anthropic();
   const half = Math.floor(key.length / 2);
@@ -221,6 +258,37 @@ describe("scanText: dotenv files", () => {
     const start = Date.now();
     expect(isEnvFile(`${". ".repeat(200_000)}x`)).toBe(false);
     expect(Date.now() - start).toBeLessThan(1000);
+  });
+
+  it.each([
+    ["ACCESS_TOKEN_EXPIRE_MINUTES", "60"],
+    ["KEY_PROVIDER_TYPE", "local"],
+    ["GITLAB_ACCESS_TOKEN_TYPE", "personal"],
+    ["FACTORY_CREDENTIAL_ENCRYPTION_KEY_ID", "a1B2c3D4e5F6"],
+    ["PRIVATE_KEY_PATH", "/etc/ssl/a1B2c3D4e5F6.pem"],
+    ["SESSION_SECRET_FILE", "a1B2c3D4e5F6"],
+  ])("does not read %s as a secret: its last word says it describes one", (name, text) => {
+    expect(scanText(".env", name + "=" + text)).toEqual([]);
+    expect(isPlaceholder(name, text)).toBe(true);
+  });
+
+  it.each([
+    ["ADD_YOURS_HERE"],
+    ["insert-key-here"],
+    ["enter_token"],
+    ["phc_xxxxxxxxxxxxxxxxxxxx"],
+    ["ak-..."],
+    ["********"],
+    ["secret"],
+    ["Password"],
+    ["null"],
+  ])("treats the value %s as a placeholder", (text) => {
+    expect(isPlaceholder("API_KEY", text)).toBe(true);
+  });
+
+  it("still flags a weak but real-looking committed secret", () => {
+    expect(isPlaceholder("NEXTAUTH_SECRET", "supersecret")).toBe(false);
+    expect(isPlaceholder("API_KEY_VALUE", "a1B2c3D4e5F6")).toBe(false);
   });
 
   it("recognises placeholders", () => {

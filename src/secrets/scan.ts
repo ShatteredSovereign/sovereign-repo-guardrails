@@ -10,7 +10,7 @@
 import path from "node:path";
 import { gitTrackedFiles, listFiles } from "../files.js";
 import { stagedFiles } from "../gitIndex.js";
-import { isEnvFile, isPlaceholder, LINE_PATTERNS } from "./patterns.js";
+import { hasCredential, isEnvFile, isPlaceholder, LINE_PATTERNS } from "./patterns.js";
 import type { SecretKind } from "./patterns.js";
 import { privateKeyBlockLines } from "./privateKey.js";
 import { classifyContent, readScannable, SKIP_REASONS } from "./read.js";
@@ -75,8 +75,7 @@ function lineKinds(line: string, folded: string, dotenv: boolean): Set<SecretKin
   const forms = folded === line ? [line] : [line, folded];
   for (const { kind, pattern } of LINE_PATTERNS) {
     for (const form of forms) {
-      pattern.lastIndex = 0;
-      if (pattern.test(form)) kinds.add(kind);
+      if (hasCredential(kind, pattern, form)) kinds.add(kind);
     }
   }
   if (dotenv) {
