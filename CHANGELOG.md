@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed
+
+- GitHub Action: the top-level description in `action.yml` is shortened to under 125 characters, because GitHub Marketplace rejected publishing v0.3.0 with "Description must be less than 125 characters." A unit test fails if the description reaches 125 characters again. The v0.3.0 tag is unchanged.
+
 ### Added
 
 - Command line: `--version` and `-v` print the version from `package.json` and exit 0, and the help lists them. Before, they failed as unknown options with exit 2.

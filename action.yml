@@ -1,5 +1,5 @@
 name: Sovereign Repo Guardrails
-description: "Run sovereign-repo-guardrails (secrets or ratchet) in CI: write a SARIF 2.1.0 file, optionally upload it to GitHub code scanning, and fail the job on findings."
+description: "Scan repos for secrets and track quality ratchets in CI with SARIF 2.1.0 output and baseline support."
 author: Tyler Tolbert
 branding:
   icon: shield
