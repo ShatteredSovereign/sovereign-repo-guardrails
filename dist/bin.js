@@ -1,9 +1,17 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
+import { runCheckUpdate } from "./checkUpdate.js";
 import { run } from "./cli.js";
 import { feedbackMain, realProcess } from "./feedbackSystem.js";
 const args = process.argv.slice(2);
-if (args[0] === "feedback") {
+if (args[0] === "check-update") {
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+    process.exitCode = await runCheckUpdate(args.slice(1), pkg, {
+        out: (text) => void process.stdout.write(text),
+        err: (text) => void process.stderr.write(text),
+    }, { command: "npx " + pkg.name });
+}
+else if (args[0] === "feedback") {
     const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
     process.exitCode = await feedbackMain(args.slice(1), pkg, "npx " + pkg.name, undefined, realProcess());
 }
