@@ -22,6 +22,56 @@ const FORMAT_CHARACTERS = /\p{Cf}/gu;
 function foldLine(line) {
     return NON_ASCII.test(line) ? line.replace(FORMAT_CHARACTERS, "").normalize("NFKC") : line;
 }
+/** Characters JavaScript's `\s` matches, which the old dotenv pattern skipped around `=` and after `export`. */
+const SPACE = /^\s$/u;
+/** Characters `.` does not match, so a dotenv value that holds one was never an assignment. */
+const LINE_TERMINATOR = /[\n\r\u2028\u2029]/;
+/** Index of the first character at or after `from` that is not whitespace, or the length. */
+function skipSpace(line, from) {
+    let i = from;
+    while (i < line.length && SPACE.test(line.charAt(i)))
+        i += 1;
+    return i;
+}
+function isNameStart(c) {
+    return /[A-Za-z_]/.test(c);
+}
+function isNameChar(c) {
+    return /[A-Za-z0-9_]/.test(c);
+}
+/**
+ * The name and raw value of a dotenv assignment line, or null when the line is not one.
+ *
+ * Reads exactly what `/^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/` matched, but with one
+ * forward scan and no backtracking, so a hostile line cannot make it slow. The pattern is tried
+ * with the optional `export` prefix first (it is greedy), then without it.
+ *
+ * @param line - One line of a dotenv file, as split on `\r?\n`.
+ */
+function parseDotenvAssignment(line) {
+    if (line.startsWith("export")) {
+        const afterExport = skipSpace(line, "export".length);
+        if (afterExport > "export".length) {
+            const parsed = parseAssignmentAt(line, afterExport);
+            if (parsed !== null)
+                return parsed;
+        }
+    }
+    return parseAssignmentAt(line, 0);
+}
+function parseAssignmentAt(line, start) {
+    if (start >= line.length || !isNameStart(line.charAt(start)))
+        return null;
+    let i = start + 1;
+    while (i < line.length && isNameChar(line.charAt(i)))
+        i += 1;
+    const name = line.slice(start, i);
+    i = skipSpace(line, i);
+    if (line.charAt(i) !== "=")
+        return null;
+    const value = line.slice(skipSpace(line, i + 1));
+    return LINE_TERMINATOR.test(value) ? null : { name, value };
+}
 /**
  * The kinds of secret one line shows. The line is matched as written and, when it has
  * non-ASCII characters, folded too: both are tried because folding can change what
@@ -37,8 +87,8 @@ function lineKinds(line, folded, dotenv) {
         }
     }
     if (dotenv) {
-        const assignment = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
-        if (assignment && !isPlaceholder(assignment[1], assignment[2])) {
+        const assignment = parseDotenvAssignment(line);
+        if (assignment !== null && !isPlaceholder(assignment.name, assignment.value)) {
             kinds.add("env-assignment");
         }
     }
