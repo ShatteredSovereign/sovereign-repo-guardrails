@@ -1,6 +1,6 @@
 # Roadmap
 
-A working note for the next change, not a product promise. The package is at version `0.2.2`, published on npm; the [v0.2.2 GitHub Release](https://github.com/ShatteredSovereign/sovereign-repo-guardrails/releases/tag/v0.2.2) is tagged on the commit that shipped it. Version 0.2.1 was published to npm on 2026-12-21, and 0.2.0 was never published on its own; their changelog headings still say "not yet released".
+A working note for the next change, not a product promise. The package is at version `0.2.2`, published on npm; the [v0.2.2 GitHub Release](https://github.com/ShatteredSovereign/sovereign-repo-guardrails/releases/tag/v0.2.2) is tagged on the commit that shipped it. Version 0.2.1 was published to npm on 2026-12-21, and 0.2.0 was never published on its own; the changelog headings for 0.2.1, 0.2.0 and 0.1.0 now carry the dates they were released.
 
 ## Architecture
 

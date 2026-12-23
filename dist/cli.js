@@ -27,6 +27,7 @@ Commands:
   feedback       Report a bug or request a feature (opens a pre-filled GitHub issue).
   check-update   Ask npm once whether a newer version is published (manual only; --json).
   help           Show this message.
+  --version, -v  Print the version and exit.
 
 Options for every command:
   --root <dir>   Repository root (default: current directory).

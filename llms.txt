@@ -1,0 +1,22 @@
+# sovereign-repo-guardrails
+
+> Small command-line checks that keep a JavaScript or TypeScript repository honest: secret scan, dead exports, dependency audit, and code-smell ratchets.
+
+Node.js 22.12 or newer. ESM only. MIT license. Published on npm as `sovereign-repo-guardrails`. Also usable as a GitHub Action and as pre-commit hooks.
+
+## Docs
+
+- [README](https://github.com/ShatteredSovereign/sovereign-repo-guardrails/blob/main/README.md): install, commands, git hook, SARIF, GitHub Action, limitations and alternatives
+- [CHANGELOG](https://github.com/ShatteredSovereign/sovereign-repo-guardrails/blob/main/CHANGELOG.md): changes per version
+- [Examples](https://github.com/ShatteredSovereign/sovereign-repo-guardrails/tree/main/examples): runnable Node.js examples
+- [Conformance fixtures](https://github.com/ShatteredSovereign/sovereign-repo-guardrails/tree/main/conformance): versioned JSON test vectors
+- [CONTRIBUTING](https://github.com/ShatteredSovereign/sovereign-repo-guardrails/blob/main/CONTRIBUTING.md): development setup and checks
+- [Security policy](https://github.com/ShatteredSovereign/sovereign-repo-guardrails/blob/main/SECURITY.md): private vulnerability reporting
+
+## Key facts
+
+- `secrets` reports file, line and kind of credential-shaped text, never the matched text.
+- `dead-exports` lists exports that no production code uses. Needs TypeScript 5 or 6.
+- `audit` summarizes npm audit for every package-lock.json.
+- `ratchet` fails when smell counts rise above a committed baseline.
+- Output formats: text, JSON, and SARIF 2.1.0 for secrets and ratchet.

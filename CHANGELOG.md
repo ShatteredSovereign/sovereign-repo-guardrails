@@ -6,9 +6,23 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- Command line: `--version` and `-v` print the version from `package.json` and exit 0, and the help lists them. Before, they failed as unknown options with exit 2.
+- Repository: GitHub Actions in `.github/workflows` are pinned to full commit SHAs, with the version in a comment so Dependabot can update them.
+- Repository: `.github/workflows/release.yml` publishes a `v*` tag to npm with provenance (`npm publish --provenance`) after checking that the tag matches `package.json` and running `verify` and `smoke`, then attaches the packed tarball to the GitHub Release. It uses npm trusted publishing (OIDC), which must be configured on npmjs.com before the first tagged release.
+- Repository: `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `.github/PULL_REQUEST_TEMPLATE.md` and `llms.txt`.
+- Repository: `CHANGELOG.md` is included in the npm package.
+- `examples/`: a runnable Node.js example that uses the built package from a checkout.
+- README: a "More from Tyler" section linking the GitHub profile and the other public repositories.
+- CONTRIBUTING: documents the CI platform policy (Ubuntu and Windows required, macOS optional).
 - Command line: `help`, `--help`, `-h` and `feedback --help` end with the repository and feedback links, and a `feedback` draft ends with one line pointing to the repository, only when a person is reading in a terminal. Output is unchanged when piped, in CI, or with `--json` or `--format json|sarif`. No install script was added.
 - `--help` and `-h` print the same help as `help` and exit 0. Before, they failed as unknown options with exit 2.
 - `check-update [--json]`: asks the npm registry once whether a newer version is published, and prints the upgrade command when one is. It is manual only: nothing checks for updates on startup or in the background, and no other command contacts the registry for this. A package that is not on npm is reported as not published (exit 0); offline, a timeout (5 seconds) or an unusable response exits 2 with a short message and no stack trace.
+
+### Changed
+
+- README: the demo GIF uses its absolute raw GitHub URL, so it also shows on npm.
+- CHANGELOG: the headings for 0.1.0, 0.2.0 and 0.2.1 no longer say "not yet released"; they carry their release dates.
+- Tests: the linearity checks in `test/privateKey.test.ts` compare a large input with a quarter-size one instead of a fixed 1000 ms budget, so a busy machine no longer fails them while quadratic growth still does.
 
 ## [0.3.0] - 2026-12-22
 
@@ -40,7 +54,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - **Members of an exported namespace are no longer reported as exports of the file (changes results).** `export namespace NS { export interface Props {} }` and `export declare namespace NS { … }` made `Props` look like a top-level export named `Props`, which nothing imports by that name, so every namespace member was reported (`own-file-only` in 0.2.0, `unused` once 0.2.1 resolved scopes, and `unused` fails `--fail`). Only a declaration at the top level of a file is an export now; the namespace is still used through `NS.Props`. Found by running the tool on zod, where 31 members were wrongly reported.
 - **`import("./x").then(callback)` no longer reads an export called `then` (changes results).** A member read straight off the promise is a Promise member. `.then((m) => m.a)` credits `a`, `.then(({ a }) => …)` credits `a`, and a callback that is passed by name, returns a function, is a rest parameter or an array pattern credits everything; `.catch` and `.finally` credit everything. Before, every export of a module loaded like this (the usual `lazy: () => import("./route").then(convert)` route pattern) was reported `unused`, and `--fail` failed the build. Found by running the tool on bulletproof-react.
 
-## [0.2.1] - not yet released
+## [0.2.1] - 2026-12-21
 
 Not published or tagged; the date is set when it is. `dead-exports` now resolves names through lexical scopes, so it no longer over-credits exports. **It changes results on existing code, always toward more findings**: names that were wrongly counted as used are now reported. Nothing else changes: no new option, no change to the library's exports, the CLI, `--json` or exit codes.
 
@@ -64,7 +78,7 @@ Not published or tagged; the date is set when it is. `dead-exports` now resolves
 - `dead-exports` internals: the one 300-line file is now five modules (`scope.ts`, `declarations.ts`, `references.ts`, `moduleUse.ts`, `facts.ts`), each function under the repository's 60-line and complexity-12 limits. Scope resolution reads only the syntax tree (no type checker, no program) and is linear in file size; on a 982-file tree it took 4.3 s against 2.7 s before, and a synthetic 1,500-module tree is checked in well under a second.
 - The documented limitation "shadowed names are handled conservatively or not at all" is replaced in the README; what remains approximate is listed there.
 
-## [0.2.0] - not yet released
+## [0.2.0] - 2026-12-12
 
 Not published or tagged; the date is set when it is. This version makes the repository suitable as the shared core that a larger project's own checks can mirror: both waiver comment styles, a stricter private-key rule, a wider ratchet, configurable long-function scope, and dead-export analysis that follows re-export barrels, named and `export *`. **Three changes alter results on existing code** (they are marked below): the private-key rule, `dangerousCall`, and `export *` and named re-export handling.
 
@@ -93,7 +107,7 @@ Not published or tagged; the date is set when it is. This version makes the repo
 - `dead-exports` no longer records an export with an empty name for invalid source such as `export function () {}`, where the TypeScript parser recovers with an empty identifier.
 - Development dependencies: vitest and `@vitest/coverage-v8` moved to 5.1.2 and `@types/node` to 22.x. `npm audit` on the full dependency tree now reports 0 vulnerabilities (it reported seven in the test runner before), and CI runs it in full instead of `--omit=dev`. The smoke test now types the consumer against `@types/node` 22.
 
-## [0.1.0] - not yet released
+## [0.1.0] - 2026-12-05
 
 The first version. It has not been published or tagged; the date is set when it is. The "Fixed" entries are defects found by review before this first release.
 
