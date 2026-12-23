@@ -15,6 +15,8 @@ export interface FeedbackIo {
     readonly interactive: boolean;
     /** Ask one question and return the typed answer. */
     readonly ask: (question: string) => Promise<string>;
+    /** True only when a person is reading in a terminal outside CI; adds the Star/Feedback links. Absent means no links. */
+    readonly starLinks?: boolean;
 }
 /** Result of running an external program. */
 export interface RunResult {

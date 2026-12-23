@@ -9,6 +9,7 @@ import { spawn as nodeSpawn } from "node:child_process";
 import { closeSync, openSync, readSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { runFeedback } from "./feedbackCli.js";
+import { showStarLinks } from "./cliStarLinks.js";
 /**
  * The command that opens a link in the default browser on a platform.
  *
@@ -197,6 +198,16 @@ export function readFileStart(path) {
  */
 export async function feedbackMain(argv, pkg, command, editor, proc) {
     const io = terminalIo(proc.stdin, proc.stdout, proc.stderr, proc.stdin.isTTY === true);
+    // Links only for a person at a terminal, never in CI or when output is piped (cliStarLinks.ts).
+    const ioWithLinks = {
+        ...io,
+        starLinks: showStarLinks({
+            stdoutIsTty: proc.stdout.isTTY === true,
+            stdinIsTty: proc.stdin.isTTY === true,
+            env: process.env,
+            argv,
+        }),
+    };
     const runtime = {
         pkg,
         ...(editor === undefined ? {} : { editor }),
@@ -208,7 +219,7 @@ export async function feedbackMain(argv, pkg, command, editor, proc) {
         runGh: (args, input) => runGhTool(args, input, proc.spawn),
     };
     try {
-        return await runFeedback(argv, io, runtime, command);
+        return await runFeedback(argv, ioWithLinks, runtime, command);
     }
     finally {
         io.close();

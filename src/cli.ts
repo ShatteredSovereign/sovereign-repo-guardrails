@@ -17,6 +17,7 @@ import type { Comparison } from "./ratchet/baseline.js";
 import { measureProject, RULES } from "./ratchet/measure.js";
 import { formatSarif, ratchetToSarif, secretsToSarif } from "./sarif.js";
 import type { Counts } from "./ratchet/measure.js";
+import { processTerminalFacts, showStarLinks, STAR_LINKS_HELP, type TerminalFacts } from "./cliStarLinks.js";
 import { SKIP_REASONS } from "./secrets/read.js";
 import { scanSecrets } from "./secrets/scan.js";
 import type { ScanResult } from "./secrets/scan.js";
@@ -27,6 +28,11 @@ import type { ExitCodeValue, Output } from "./types.js";
 export interface Dependencies {
   /** Runs `npm audit`. Default: the real npm. */
   auditRunner?: AuditRunner;
+  /**
+   * Terminal and CI facts that decide whether interactive `help`, `--help` and `-h` add the
+   * Star/Feedback links. Default: this process (cliStarLinks.ts).
+   */
+  terminal?: (argv: readonly string[]) => TerminalFacts;
 }
 
 /** The usage text printed by `help` and on a usage error. */
@@ -100,6 +106,7 @@ const OPTIONS = {
   "command-call": { type: "string", multiple: true },
   "no-command-calls": { type: "boolean" },
   update: { type: "boolean" },
+  help: { type: "boolean", short: "h" },
 } as const;
 
 type Flags = ReturnType<typeof parseArgs<{ options: typeof OPTIONS; allowPositionals: true }>>["values"];
@@ -304,9 +311,19 @@ export function run(argv: readonly string[], io: Output, dependencies: Dependenc
     return ExitCode.Failure;
   }
   const [name, ...extra] = parsed.positionals;
-  if (name === undefined || name === "help") {
+  if (parsed.values.help === true && name !== "help") {
+    // `--help` or `-h`, alone or after a command: show help instead of "Unknown option".
+    io.out(helpText(argv, dependencies));
+    return ExitCode.Ok;
+  }
+  if (name === "help") {
+    io.out(helpText(argv, dependencies));
+    return ExitCode.Ok;
+  }
+  if (name === undefined) {
+    // No command: the usage goes to standard output as before, without links, and exits 2.
     io.out(USAGE);
-    return name === undefined ? ExitCode.Failure : ExitCode.Ok;
+    return ExitCode.Failure;
   }
   const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
   if (command === undefined || extra.length > 0) {
@@ -319,6 +336,12 @@ export function run(argv: readonly string[], io: Output, dependencies: Dependenc
     return ExitCode.Failure;
   }
   return runCommand(command, parsed.values, io, dependencies, chosen.format);
+}
+
+/** The usage text, followed by the Star/Feedback links only for a person at a terminal (cliStarLinks.ts). */
+function helpText(argv: readonly string[], dependencies: Dependencies): string {
+  const facts = (dependencies.terminal ?? processTerminalFacts)(argv);
+  return showStarLinks(facts) ? USAGE + STAR_LINKS_HELP + "\n" : USAGE;
 }
 
 /** Run one command against `--root`, turning thrown errors into exit code 2. */
