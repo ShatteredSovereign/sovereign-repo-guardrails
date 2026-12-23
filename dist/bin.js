@@ -15,6 +15,11 @@ else if (args[0] === "feedback") {
     const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
     process.exitCode = await feedbackMain(args.slice(1), pkg, "npx " + pkg.name, undefined, realProcess());
 }
+else if (args.length === 1 && (args[0] === "--version" || args[0] === "-v")) {
+    // Only the version number, on stdout, with exit 0, like most command-line tools.
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+    process.stdout.write(pkg.version + "\n");
+}
 else {
     process.exitCode = run(args, {
         out: (text) => process.stdout.write(text),

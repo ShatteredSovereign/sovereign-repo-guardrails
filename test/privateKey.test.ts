@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { describeScaling, HOSTILE_CEILING_MS, linearRatioLimit, measureScaling, SCALING_TEST_TIMEOUT_MS } from "./helpers/timing.js";
 import { scanText } from "../src/index.js";
 import { privateKeyBlockLines } from "../src/secrets/privateKey.js";
 import { base64Text, fakePrivateKeyBlock, fakeSecrets } from "./helpers/secrets.js";
@@ -136,27 +137,23 @@ describe("a private key waived by a comment", () => {
 });
 
 describe("privateKeyBlockLines stays linear", () => {
-  const timed = (text: string): number => {
-    const started = performance.now();
-    privateKeyBlockLines(text);
-    return performance.now() - started;
-  };
+  // Each case builds an input of `units` pieces. Linearity is checked by comparing
+  // the large size with a quarter of it (see helpers/timing.ts), so a busy machine
+  // does not fail the test, while quadratic growth (about 16x for 4x the input) does.
+  const cases: [string, (units: number) => string, number][] = [
+    ["a long run of backslashes after a header", (n): string => `${header()}${"\\".repeat(n)}`, 1_000_000],
+    ["headers back to back", (n): string => `${header()}\n`.repeat(n), 150_000],
+    ["headers with a short base64 body, back to back", (n): string => `${header()}${base64Text(100)}\n`.repeat(n), 40_000],
+    ["escaped line breaks without end", (n): string => `${header()}${"\\\\n".repeat(n)}`, 200_000],
+    ["escaped carriage returns without end", (n): string => `${header()}${"\\\\r\\".repeat(n)}`, 200_000],
+    ["an END marker that is never reached", (n): string => `${header()}\n${(base64Text(63) + "\n").repeat(n)}`, 5_000],
+  ];
 
-  it("on a file made of a million-character run of backslashes after a header", () => {
-    expect(timed(`${header()}${"\\".repeat(1_000_000)}`)).toBeLessThan(1000);
-  });
-
-  it("on a file made of headers back to back, where each one's window must not run on to the end", () => {
-    expect(timed(`${header()}\n`.repeat(150_000))).toBeLessThan(1000);
-    expect(timed(`${header()}${base64Text(100)}\n`.repeat(40_000))).toBeLessThan(1000);
-  });
-
-  it("on escaped line breaks without end, repeated", () => {
-    expect(timed(`${header()}${"\\\\n".repeat(200_000)}`)).toBeLessThan(1000);
-    expect(timed(`${header()}${"\\\\r\\".repeat(200_000)}`)).toBeLessThan(1000);
-  });
-
-  it("on an END marker that is never reached", () => {
-    expect(timed(`${header()}\n${(base64Text(63) + "\n").repeat(5_000)}`)).toBeLessThan(1000);
-  });
+  it.each(cases)("on a file made of %s", (_name, build, large) => {
+    const smallText = build(large / 4);
+    const largeText = build(large);
+    const scaling = measureScaling(() => privateKeyBlockLines(smallText), () => privateKeyBlockLines(largeText));
+    expect(scaling.ratio, describeScaling(scaling)).toBeLessThan(linearRatioLimit(4));
+    expect(scaling.largeMs).toBeLessThan(HOSTILE_CEILING_MS);
+  }, SCALING_TEST_TIMEOUT_MS);
 });

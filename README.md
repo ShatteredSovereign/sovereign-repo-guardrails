@@ -15,7 +15,7 @@ Small command-line checks that keep a JavaScript or TypeScript repository honest
 
 Every command exits `0` when it passes, `1` when it found a problem and `2` when it could not run (including a `--root` that does not exist), so each fits in a CI step.
 
-![Terminal recording of sovereign-repo-guardrails secrets on openai/openai-node: v0.2.1 reports 58 findings, all test fixtures; this build reports 8 on the same commit. A closing card summarises the 15-repository benchmark.](docs/demo.gif)
+![Terminal recording of sovereign-repo-guardrails secrets on openai/openai-node: v0.2.1 reports 58 findings, all test fixtures; this build reports 8 on the same commit. A closing card summarises the 15-repository benchmark.](https://raw.githubusercontent.com/ShatteredSovereign/sovereign-repo-guardrails/main/docs/demo.gif)
 
 *Real output, recorded by [`scripts/benchmark/render-gif.py`](scripts/benchmark/render-gif.py) from the benchmark below. Each command's output is trimmed to its first lines and the summary line.*
 
@@ -331,3 +331,13 @@ Versioned cross-language JSON conformance vectors live in [`conformance/`](confo
 ## License
 
 MIT. Copyright (c) 2026 Infinite Systems LLC. See [LICENSE](LICENSE).
+
+## More from Tyler
+
+Other open-source projects by [Tyler Tolbert](https://github.com/ShatteredSovereign):
+
+- [sovereign-llm-stream-parsers](https://github.com/ShatteredSovereign/sovereign-llm-stream-parsers): SSE stream parsers for OpenAI-compatible and Anthropic APIs, with tool-call accumulation and a partial-JSON reader.
+- [sovereign-ooxml-text-extract](https://github.com/ShatteredSovereign/sovereign-ooxml-text-extract): plain text from .docx, .xlsx and .pptx files, with no runtime dependencies and limits on hostile archives.
+- [sovereign-pdf-extract](https://github.com/ShatteredSovereign/sovereign-pdf-extract): local-first PDF and offline OCR text extraction with deterministic review flags.
+- [sovereign-accounting](https://github.com/ShatteredSovereign/sovereign-accounting): local-first double-entry bookkeeping CLI where agents propose, code checks, and only people sign.
+- [sovereign-mcp-auditor](https://github.com/ShatteredSovereign/sovereign-mcp-auditor): MCP traffic logging, latency and error reporting per server, and pattern scanning of local MCP server source.
