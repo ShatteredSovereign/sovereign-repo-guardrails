@@ -4,7 +4,7 @@
 [![CI](https://github.com/ShatteredSovereign/sovereign-repo-guardrails/actions/workflows/ci.yml/badge.svg)](https://github.com/ShatteredSovereign/sovereign-repo-guardrails/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/npm/l/sovereign-repo-guardrails.svg)](LICENSE)
 
-Small command-line checks that keep a JavaScript or TypeScript repository honest. One tool, four commands, no runtime dependencies:
+A secret scanner, unused export finder, npm audit summary and code-smell ratchet for JavaScript and TypeScript repositories, with SARIF output for CI and pre-commit hooks. One command-line tool, four checks, no runtime dependencies:
 
 | Command | What it does |
 | --- | --- |
