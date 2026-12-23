@@ -141,7 +141,7 @@ repos:
 ```yaml
 repos:
   - repo: https://github.com/ShatteredSovereign/sovereign-repo-guardrails
-    rev: v0.3.0
+    rev: v0.3.1
     hooks:
       - id: sovereign-repo-guardrails-secrets
 ```
@@ -174,7 +174,7 @@ permissions:
 
 steps:
   - uses: actions/checkout@v7
-  - uses: ShatteredSovereign/sovereign-repo-guardrails@v0.3.0
+  - uses: ShatteredSovereign/sovereign-repo-guardrails@v0.3.1
 ```
 
 The action runs `secrets` by default, writes `sovereign-repo-guardrails.sarif`, uploads it to GitHub code scanning and fails the job on findings. Inputs: `command` (`secrets` or `ratchet`), `args` (extra arguments such as `--staged`, separated by spaces), `path` (default `.`), `sarif-file`, `upload-sarif` (default `"true"`), `category`, `fail-on-findings` (default `"true"`) and `package` (the npm spec or tarball to run; default `sovereign-repo-guardrails@latest`, which must be 0.3.0 or newer for SARIF). Outputs: `exit-code` and `sarif-file`.
@@ -239,7 +239,7 @@ This is the only time the tool looks for updates, and it happens only when you r
 
 | Result | Output | Exit code |
 | --- | --- | --- |
-| Up to date | `sovereign-repo-guardrails 0.3.0 is up to date.` (or a note when your copy is newer than npm's `latest`) | 0 |
+| Up to date | `sovereign-repo-guardrails 0.3.1 is up to date.` (or a note when your copy is newer than npm's `latest`) | 0 |
 | Update available | Current version, latest version, `npm install -g sovereign-repo-guardrails@latest` and `npx sovereign-repo-guardrails@latest` | 0 |
 | Not published on npm | Says no published version was found | 0 |
 | Offline, timeout, or an unusable registry response | `Could not check for updates: ...` on standard error, no stack trace | 2 |
