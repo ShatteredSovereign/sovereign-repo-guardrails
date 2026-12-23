@@ -1,0 +1,15 @@
+{
+  "operation": "scan_text",
+  "file": "src/leak.ts",
+  "lineParts": [
+    [
+      "// secret-scan: allow"
+    ],
+    [
+      "const token = '",
+      "ghp",
+      "_",
+      "aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789';"
+    ]
+  ]
+}

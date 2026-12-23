@@ -1,0 +1,25 @@
+{
+  "operation": "scan_text",
+  "file": "keys/test.pem",
+  "lineParts": [
+    [
+      "# synthetic pem test"
+    ],
+    [
+      "-----BEGIN ",
+      "RSA PRIVATE KEY",
+      "-----"
+    ],
+    [
+      "MIIEowIBAAKCAQEA0Z3VS5JJcds3xfn/ygWyF8PbnGy0AHB7MIIEowIBAAKCAQEA"
+    ],
+    [
+      "0Z3VS5JJcds3xfn/ygWyF8PbnGy0AHB7MIIEowIBAAKCAQEA0Z3VS5JJcds3xfn/"
+    ],
+    [
+      "-----END ",
+      "RSA PRIVATE KEY",
+      "-----"
+    ]
+  ]
+}

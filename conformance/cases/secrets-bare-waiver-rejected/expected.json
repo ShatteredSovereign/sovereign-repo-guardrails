@@ -1,0 +1,9 @@
+{
+  "findings": [
+    {
+      "file": "src/leak.ts",
+      "line": 2,
+      "kind": "provider-key"
+    }
+  ]
+}

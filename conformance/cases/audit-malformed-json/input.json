@@ -1,0 +1,4 @@
+{
+  "operation": "parse_audit",
+  "stdout": "npm ERR! network failure not json"
+}

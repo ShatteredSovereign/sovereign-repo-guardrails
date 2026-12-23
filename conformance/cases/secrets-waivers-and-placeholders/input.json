@@ -1,0 +1,24 @@
+{
+  "operation": "scan_text",
+  "file": "src/config.ts",
+  "lineParts": [
+    [
+      "const k1 = '",
+      "sk",
+      "-ant-",
+      "aBcDeFgHiJkLmNoPqRsTuVwXyZ012345'; // guardrails:allow"
+    ],
+    [
+      "// secret-scan: allow synthetic test fixture"
+    ],
+    [
+      "const k2 = '",
+      "xai",
+      "-",
+      "aBcDeFgHiJkLmNoPqRsTuVwXyZ012345';"
+    ],
+    [
+      "const placeholder = 'YOUR_API_KEY_HERE';"
+    ]
+  ]
+}

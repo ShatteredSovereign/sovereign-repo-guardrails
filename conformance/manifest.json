@@ -1,0 +1,69 @@
+{
+  "conformanceVersion": "1.0",
+  "suite": "sovereign-repo-guardrails",
+  "cases": [
+    {
+      "id": "secrets-provider-and-env-detection",
+      "category": "happy",
+      "description": "Detects synthetic provider key, bearer token, and .env credential assignment without reporting matched text",
+      "input": "cases/secrets-provider-and-env-detection/input.json",
+      "expected": "cases/secrets-provider-and-env-detection/expected.json"
+    },
+    {
+      "id": "ratchet-smell-counts",
+      "category": "happy",
+      "description": "Measures emptyCatch, requireInFunction, longFunction, and dangerousCall smells",
+      "input": "cases/ratchet-smell-counts/input.json",
+      "expected": "cases/ratchet-smell-counts/expected.json"
+    },
+    {
+      "id": "dead-exports-unused-and-internal",
+      "category": "happy",
+      "description": "Classifies unused and own-file-only exports while keeping exports imported by an entry point",
+      "input": "cases/dead-exports-unused-and-internal/input.json",
+      "expected": "cases/dead-exports-unused-and-internal/expected.json"
+    },
+    {
+      "id": "secrets-waivers-and-placeholders",
+      "category": "edge",
+      "description": "Waived lines (guardrails:allow and secret-scan: allow <reason>) and placeholders produce zero findings",
+      "input": "cases/secrets-waivers-and-placeholders/input.json",
+      "expected": "cases/secrets-waivers-and-placeholders/expected.json"
+    },
+    {
+      "id": "ratchet-baseline-regression-and-improvement",
+      "category": "edge",
+      "description": "compareToBaseline reports regressions and improvements while omitting unchanged rules",
+      "input": "cases/ratchet-baseline-regression-and-improvement/input.json",
+      "expected": "cases/ratchet-baseline-regression-and-improvement/expected.json"
+    },
+    {
+      "id": "audit-npm-v2-json-parsing",
+      "category": "edge",
+      "description": "Parses synthetic npm audit v2 JSON with direct/transitive flags and compatible/breaking/none fixes",
+      "input": "cases/audit-npm-v2-json-parsing/input.json",
+      "expected": "cases/audit-npm-v2-json-parsing/expected.json"
+    },
+    {
+      "id": "secrets-private-key-pem-block",
+      "category": "hostile",
+      "description": "Detects multi-line PEM private key block while ignoring benign comment lines",
+      "input": "cases/secrets-private-key-pem-block/input.json",
+      "expected": "cases/secrets-private-key-pem-block/expected.json"
+    },
+    {
+      "id": "secrets-bare-waiver-rejected",
+      "category": "hostile",
+      "description": "Bare secret-scan: allow without a reason does not waive a secret finding",
+      "input": "cases/secrets-bare-waiver-rejected/input.json",
+      "expected": "cases/secrets-bare-waiver-rejected/expected.json"
+    },
+    {
+      "id": "audit-malformed-json",
+      "category": "hostile",
+      "description": "Malformed non-JSON stdout to parseAuditOutput throws a deterministic error",
+      "input": "cases/audit-malformed-json/input.json",
+      "expected": "cases/audit-malformed-json/expected.json"
+    }
+  ]
+}

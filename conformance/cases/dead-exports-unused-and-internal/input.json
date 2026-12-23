@@ -1,0 +1,18 @@
+{
+  "operation": "analyze_exports",
+  "options": {
+    "entryPoints": [
+      "src/index.ts"
+    ]
+  },
+  "sources": [
+    {
+      "path": "src/index.ts",
+      "text": "import { usedFn } from './util.js';\nexport const main = () => usedFn();\n"
+    },
+    {
+      "path": "src/util.ts",
+      "text": "export function usedFn(): number { return helperFn(); }\nexport function helperFn(): number { return 1; }\nexport function unusedFn(): number { return 2; }"
+    }
+  ]
+}

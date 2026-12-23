@@ -1,0 +1,8 @@
+{
+  "operation": "measure_text",
+  "file": "src/sample.ts",
+  "options": {
+    "maxFunctionLines": 5
+  },
+  "source": "export function demo(code: string): unknown {\n  try {\n    const mod = require('node:fs');\n    return eval(code) ?? mod;\n  } catch {\n  }\n  return null;\n}"
+}
