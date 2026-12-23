@@ -1,0 +1,8 @@
+{
+  "counts": {
+    "emptyCatch": 1,
+    "requireInFunction": 1,
+    "longFunction": 1,
+    "dangerousCall": 1
+  }
+}

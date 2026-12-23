@@ -320,6 +320,10 @@ This is a small, dependency-free bundle of four checks, not a replacement for th
 - **Ratchet.** The idea that a count may fall but not rise is [Betterer](https://github.com/phenomnomnominal/betterer)'s, and the same pattern is common for coverage and lint-warning budgets.
 - **Hooks.** [husky](https://typicode.github.io/husky/), [lefthook](https://lefthook.dev/) and [pre-commit](https://pre-commit.com/) are what actually run a check before a commit; `secrets --staged` is written to be called from them.
 
+## Conformance
+
+Versioned cross-language JSON conformance vectors live in [`conformance/`](conformance/README.md) and are verified in CI via `test/conformance.test.ts`.
+
 ## License
 
 MIT. Copyright (c) 2026 Infinite Systems LLC. See [LICENSE](LICENSE).

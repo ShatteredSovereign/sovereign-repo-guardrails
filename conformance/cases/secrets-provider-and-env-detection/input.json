@@ -1,0 +1,22 @@
+{
+  "operation": "scan_text",
+  "file": ".env",
+  "lineParts": [
+    [
+      "API_KEY=",
+      "sk",
+      "-ant-",
+      "aBcDeFgHiJkLmNoPqRsTuVwXyZ012345"
+    ],
+    [
+      "AUTH_HEADER=Bearer ",
+      "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9",
+      ".eyJzdWIiOiIxMjM0NTY3ODkwIn0",
+      ".SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+    ],
+    [
+      "DB_PASSWORD=",
+      "sup3rS3cretP@ssw0rd99"
+    ]
+  ]
+}

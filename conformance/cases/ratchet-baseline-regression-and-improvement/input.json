@@ -1,0 +1,15 @@
+{
+  "operation": "compare_baseline",
+  "baseline": {
+    "emptyCatch": 2,
+    "requireInFunction": 1,
+    "longFunction": 3,
+    "dangerousCall": 0
+  },
+  "current": {
+    "emptyCatch": 1,
+    "requireInFunction": 1,
+    "longFunction": 5,
+    "dangerousCall": 0
+  }
+}

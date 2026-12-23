@@ -1,0 +1,9 @@
+{
+  "findings": [
+    {
+      "file": "keys/test.pem",
+      "line": 2,
+      "kind": "private-key"
+    }
+  ]
+}

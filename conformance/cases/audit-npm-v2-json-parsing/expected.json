@@ -1,0 +1,22 @@
+{
+  "advisories": [
+    {
+      "name": "pkg-crit",
+      "severity": "critical",
+      "direct": false,
+      "fix": "breaking"
+    },
+    {
+      "name": "pkg-high",
+      "severity": "high",
+      "direct": true,
+      "fix": "compatible"
+    },
+    {
+      "name": "pkg-low",
+      "severity": "low",
+      "direct": false,
+      "fix": "none"
+    }
+  ]
+}

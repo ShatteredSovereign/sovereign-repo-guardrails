@@ -1,0 +1,4 @@
+{
+  "operation": "parse_audit",
+  "stdout": "{\"vulnerabilities\":{\"pkg-high\":{\"name\":\"pkg-high\",\"severity\":\"high\",\"isDirect\":true,\"fixAvailable\":true},\"pkg-crit\":{\"name\":\"pkg-crit\",\"severity\":\"critical\",\"isDirect\":false,\"fixAvailable\":{\"name\":\"pkg-crit\",\"version\":\"2.0.0\",\"isSemVerMajor\":true}},\"pkg-low\":{\"name\":\"pkg-low\",\"severity\":\"low\",\"isDirect\":false,\"fixAvailable\":false}}}"
+}

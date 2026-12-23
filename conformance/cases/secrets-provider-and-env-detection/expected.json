@@ -1,0 +1,24 @@
+{
+  "findings": [
+    {
+      "file": ".env",
+      "line": 1,
+      "kind": "provider-key"
+    },
+    {
+      "file": ".env",
+      "line": 1,
+      "kind": "env-assignment"
+    },
+    {
+      "file": ".env",
+      "line": 2,
+      "kind": "bearer-token"
+    },
+    {
+      "file": ".env",
+      "line": 3,
+      "kind": "env-assignment"
+    }
+  ]
+}

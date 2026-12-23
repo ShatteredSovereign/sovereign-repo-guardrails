@@ -1,0 +1,16 @@
+{
+  "deadExports": [
+    {
+      "file": "src/util.ts",
+      "name": "helperFn",
+      "line": 2,
+      "category": "own-file-only"
+    },
+    {
+      "file": "src/util.ts",
+      "name": "unusedFn",
+      "line": 3,
+      "category": "unused"
+    }
+  ]
+}
