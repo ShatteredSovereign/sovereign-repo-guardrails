@@ -12,6 +12,7 @@ import { findDeadExports } from "./deadExports/analyze.js";
 import { compareToBaseline, readBaseline, writeBaseline } from "./ratchet/baseline.js";
 import { measureProject, RULES } from "./ratchet/measure.js";
 import { formatSarif, ratchetToSarif, secretsToSarif } from "./sarif.js";
+import { processTerminalFacts, showStarLinks, STAR_LINKS_HELP } from "./cliStarLinks.js";
 import { SKIP_REASONS } from "./secrets/read.js";
 import { scanSecrets } from "./secrets/scan.js";
 import { ExitCode } from "./types.js";
@@ -85,6 +86,7 @@ const OPTIONS = {
     "command-call": { type: "string", multiple: true },
     "no-command-calls": { type: "boolean" },
     update: { type: "boolean" },
+    help: { type: "boolean", short: "h" },
 };
 /** True when `target` exists and is a directory. */
 function isDirectory(target) {
@@ -285,9 +287,19 @@ export function run(argv, io, dependencies = {}) {
         return ExitCode.Failure;
     }
     const [name, ...extra] = parsed.positionals;
-    if (name === undefined || name === "help") {
+    if (parsed.values.help === true && name !== "help") {
+        // `--help` or `-h`, alone or after a command: show help instead of "Unknown option".
+        io.out(helpText(argv, dependencies));
+        return ExitCode.Ok;
+    }
+    if (name === "help") {
+        io.out(helpText(argv, dependencies));
+        return ExitCode.Ok;
+    }
+    if (name === undefined) {
+        // No command: the usage goes to standard output as before, without links, and exits 2.
         io.out(USAGE);
-        return name === undefined ? ExitCode.Failure : ExitCode.Ok;
+        return ExitCode.Failure;
     }
     const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
     if (command === undefined || extra.length > 0) {
@@ -300,6 +312,11 @@ export function run(argv, io, dependencies = {}) {
         return ExitCode.Failure;
     }
     return runCommand(command, parsed.values, io, dependencies, chosen.format);
+}
+/** The usage text, followed by the Star/Feedback links only for a person at a terminal (cliStarLinks.ts). */
+function helpText(argv, dependencies) {
+    const facts = (dependencies.terminal ?? processTerminalFacts)(argv);
+    return showStarLinks(facts) ? USAGE + STAR_LINKS_HELP + "\n" : USAGE;
 }
 /** Run one command against `--root`, turning thrown errors into exit code 2. */
 function runCommand(command, flags, io, dependencies, format) {

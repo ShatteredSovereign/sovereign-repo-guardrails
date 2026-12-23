@@ -82,7 +82,9 @@ export interface FeedbackProcess {
         readonly isTTY?: boolean;
     };
     /** Standard output. */
-    readonly stdout: Writable;
+    readonly stdout: Writable & {
+        readonly isTTY?: boolean;
+    };
     /** Standard error. */
     readonly stderr: Writable;
     /** Node.js platform name. */

@@ -258,6 +258,10 @@ Before the draft is shown, home-directory paths, API keys and tokens, e-mail add
 
 Useful options: `--bug` or `--feature`, `--title`, `--message`, `--error-file <path>` (attach a log), `--out <path>` (save the full text), `--no-open` (print the link only) and `--help`. It is separate from the four checks above, so it ignores `--root` and `--json`. In code, `buildFeedbackReport()` and `feedbackUrl()` do the same job and return the link without opening anything.
 
+## Star and feedback links on the command line
+
+In a terminal, `help`, `--help`, `-h` and `feedback --help` end with the repository and feedback links, and a `feedback` draft ends with one line pointing to the repository. These lines appear only when a person is reading in a terminal: they are left out when output is piped, when standard input or output is not a terminal, when a CI variable such as `CI` or `GITHUB_ACTIONS` is set, and when `--json` or `--format json` or `--format sarif` is used. Nothing is printed after `secrets`, `dead-exports`, `audit` or `ratchet`, there is no install script, and nothing is contacted. `--help` and `-h` used to fail as unknown options; they now print the same help as `help` and exit 0. Importing the library prints nothing.
+
 ## Library use
 
 The commands are also exported as functions: `scanSecrets`, `scanText`, `findDeadExports`, `analyzeExports`, `auditDependencies`, `parseAuditOutput`, `measureProject`, `measureText`, `compareToBaseline`, `readBaseline`, `writeBaseline`, and `run` (the whole CLI, with output injected). Every export has TSDoc.

@@ -7,6 +7,7 @@
  */
 import { parseArgs } from "node:util";
 import { buildFeedbackReport, detectContext, feedbackUrl } from "./feedback.js";
+import { STAR_LINKS_FEEDBACK, STAR_LINKS_HELP } from "./cliStarLinks.js";
 /** Exit code: the command did what was asked. */
 export const FEEDBACK_OK = 0;
 /** Exit code: the command could not run, for example because of a bad option. */
@@ -205,6 +206,8 @@ async function deliver(report, flags, io, runtime) {
     else if (flags["no-open"] !== true) {
         io.out((await runtime.openUrl(link.url)) ? "Opened in your browser.\n" : "Could not open a browser; use the link above.\n");
     }
+    if (io.starLinks === true)
+        io.out(STAR_LINKS_FEEDBACK);
     return FEEDBACK_OK;
 }
 /**
@@ -226,7 +229,7 @@ export async function runFeedback(argv, io, runtime, command = runtime.pkg.name)
         return FEEDBACK_USAGE_ERROR;
     }
     if (flags.help === true) {
-        io.out(feedbackUsage(command));
+        io.out(io.starLinks === true ? feedbackUsage(command) + STAR_LINKS_HELP + "\n" : feedbackUsage(command));
         return FEEDBACK_OK;
     }
     const input = await collect(flags, io, runtime);
