@@ -228,6 +228,24 @@ The baseline is a small JSON file you commit. `--update` writes it when no count
 
 A `--src` directory that does not exist, lies outside the root, or holds no TypeScript or JavaScript file is an error (exit `2`), never a pass: a typo must not make a check look at nothing. That includes the default `src` in a project that has none.
 
+## Check for a newer version (`check-update`)
+
+```sh
+npx sovereign-repo-guardrails check-update          # human-readable
+npx sovereign-repo-guardrails check-update --json   # machine-readable
+```
+
+This is the only time the tool looks for updates, and it happens only when you run this command. It makes one read-only HTTPS request to `https://registry.npmjs.org/sovereign-repo-guardrails/latest`, gives up after 5 seconds, and installs nothing. Nothing checks for updates on startup, in the background, or from any other command, and nothing is sent beyond the package name in the URL. It is separate from the checks above, so it ignores `--root`.
+
+| Result | Output | Exit code |
+| --- | --- | --- |
+| Up to date | `sovereign-repo-guardrails 0.3.0 is up to date.` (or a note when your copy is newer than npm's `latest`) | 0 |
+| Update available | Current version, latest version, `npm install -g sovereign-repo-guardrails@latest` and `npx sovereign-repo-guardrails@latest` | 0 |
+| Not published on npm | Says no published version was found | 0 |
+| Offline, timeout, or an unusable registry response | `Could not check for updates: ...` on standard error, no stack trace | 2 |
+
+`--json` prints `{ package, currentVersion, latestVersion, updateAvailable, status, upgradeCommand?, error? }` on standard output, with `status` one of `up-to-date`, `update-available`, `unpublished` or `error`, and `latestVersion` `null` when unknown. Wrong arguments exit 2.
+
 ## Report a bug or request a feature
 
 ```sh
