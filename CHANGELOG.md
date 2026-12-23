@@ -19,6 +19,9 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - `check-update [--json]`: asks the npm registry once whether a newer version is published, and prints the upgrade command when one is. It is manual only: nothing checks for updates on startup or in the background, and no other command contacts the registry for this. A package that is not on npm is reported as not published (exit 0); offline, a timeout (5 seconds) or an unusable response exits 2 with a short message and no stack trace.
 
 ### Changed
+- Package description names secret scanner, unused exports, SARIF, CI, pre-commit hooks and JavaScript/TypeScript. Keywords drop `lint` (the tool does not lint) and add `sarif`, `github-actions`, `javascript`, `secrets-detection`, `unused-exports` and `zero-dependency`.
+- README: the opening sentence uses the same task wording as the description.
+- `llms.txt`: adds When to use, When not to use (gitleaks, TruffleHog or Knip for deeper needs), install with a pre-commit example, CLI flags and exit codes, and sibling packages.
 
 - README: the demo GIF uses its absolute raw GitHub URL, so it also shows on npm.
 - CHANGELOG: the headings for 0.1.0, 0.2.0 and 0.2.1 no longer say "not yet released"; they carry their release dates.

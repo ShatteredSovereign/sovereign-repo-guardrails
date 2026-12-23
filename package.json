@@ -1,7 +1,7 @@
 {
   "name": "sovereign-repo-guardrails",
   "version": "0.3.0",
-  "description": "Small command-line checks that keep a repository honest: secret scan, dead exports, dependency audit, and code-smell ratchets.",
+  "description": "Secret scanner, unused export finder, npm audit summary and code-smell ratchet for JavaScript and TypeScript repos, with SARIF output for CI and pre-commit hooks. No runtime dependencies.",
   "license": "MIT",
   "author": {
     "name": "Tyler Tolbert",
@@ -34,10 +34,15 @@
     "dead-code",
     "npm-audit",
     "ratchet",
-    "lint",
     "ci",
     "cli",
-    "typescript"
+    "typescript",
+    "sarif",
+    "github-actions",
+    "javascript",
+    "secrets-detection",
+    "unused-exports",
+    "zero-dependency"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

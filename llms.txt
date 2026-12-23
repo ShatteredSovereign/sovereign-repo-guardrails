@@ -1,8 +1,48 @@
 # sovereign-repo-guardrails
 
-> Small command-line checks that keep a JavaScript or TypeScript repository honest: secret scan, dead exports, dependency audit, and code-smell ratchets.
+> Secret scanner, unused export finder, npm audit summary and code-smell ratchet for JavaScript and TypeScript repositories, with SARIF output for CI and pre-commit hooks. No runtime dependencies.
 
 Node.js 22.12 or newer. ESM only. MIT license. Published on npm as `sovereign-repo-guardrails`. Also usable as a GitHub Action and as pre-commit hooks.
+
+## When to use
+
+- You want a small, dependency-free CI or pre-commit check for a repository: credential-shaped text in tracked or staged files, exports that no production code uses, an npm audit summary, and smell counts that must not rise.
+- You want findings that are safe to paste into an issue or log, because `secrets` reports file, line and kind, never the matched text.
+- You want SARIF 2.1.0 output for GitHub code scanning (`secrets` and `ratchet`).
+
+## When not to use
+
+- You need git-history scanning, a large secret rule set, baselines, or a check that a leaked key is still live: use gitleaks or TruffleHog.
+- You need full dead-code analysis with monorepos, path aliases or automatic fixes: use Knip.
+- `dead-exports` reads JavaScript and TypeScript files, and `dead-exports` and `ratchet` need the TypeScript compiler API (TypeScript 5 or 6). `secrets`, `audit` and the pre-commit hooks work on any git repository.
+
+## Install and minimal example
+
+```sh
+npx sovereign-repo-guardrails secrets
+npx sovereign-repo-guardrails dead-exports --entry src/index.ts --fail
+```
+
+Pre-commit hook (`.git/hooks/pre-commit`, or the same line in husky, lefthook or pre-commit):
+
+```sh
+npx sovereign-repo-guardrails secrets --staged
+```
+
+## Supported checks and output
+
+- `secrets` reports file, line and kind of credential-shaped text, never the matched text.
+- `dead-exports` lists exports that no production code uses. Needs TypeScript 5 or 6.
+- `audit` summarizes npm audit for every package-lock.json.
+- `ratchet` fails when smell counts rise above a committed baseline.
+- Output formats: text, JSON, and SARIF 2.1.0 for `secrets` and `ratchet`.
+
+## CLI flags and exit codes
+
+- Commands: `secrets`, `dead-exports`, `audit`, `ratchet`, `feedback`, `check-update` (manual only), `--version`.
+- Common options: `--root <dir>`, `--json`, `--format text|json|sarif`, `--sarif-root <dir>`.
+- `secrets`: `--all`, `--staged`. `dead-exports`: `--src <dir>`, `--entry <file>`, `--command-call <name>`, `--no-command-calls`, `--fail`. `audit`: `--production`, `--fail-on <severity>`.
+- Exit codes: 0 passes, 1 found a problem, 2 could not run (including a `--root` that does not exist).
 
 ## Docs
 
@@ -13,10 +53,10 @@ Node.js 22.12 or newer. ESM only. MIT license. Published on npm as `sovereign-re
 - [CONTRIBUTING](https://github.com/ShatteredSovereign/sovereign-repo-guardrails/blob/main/CONTRIBUTING.md): development setup and checks
 - [Security policy](https://github.com/ShatteredSovereign/sovereign-repo-guardrails/blob/main/SECURITY.md): private vulnerability reporting
 
-## Key facts
+## Sibling packages
 
-- `secrets` reports file, line and kind of credential-shaped text, never the matched text.
-- `dead-exports` lists exports that no production code uses. Needs TypeScript 5 or 6.
-- `audit` summarizes npm audit for every package-lock.json.
-- `ratchet` fails when smell counts rise above a committed baseline.
-- Output formats: text, JSON, and SARIF 2.1.0 for secrets and ratchet.
+- [sovereign-mcp-auditor](https://github.com/ShatteredSovereign/sovereign-mcp-auditor): MCP traffic inspector for VS Code and Grok Build, and a read-only scan of MCP configs and local server source.
+- [sovereign-llm-stream-parsers](https://github.com/ShatteredSovereign/sovereign-llm-stream-parsers): SSE stream parsers for OpenAI-compatible and Anthropic APIs, with tool-call accumulation and a partial-JSON reader.
+- [sovereign-ooxml-text-extract](https://github.com/ShatteredSovereign/sovereign-ooxml-text-extract): plain text from .docx, .xlsx and .pptx files, with no runtime dependencies and limits on hostile archives.
+- [sovereign-pdf-extract](https://github.com/ShatteredSovereign/sovereign-pdf-extract): local-first PDF text extraction with optional offline OCR and deterministic review flags.
+- [sovereign-accounting](https://github.com/ShatteredSovereign/sovereign-accounting): local-first double-entry bookkeeping CLI where agents propose, code checks, and only people sign.
