@@ -359,3 +359,74 @@ describe("scanSecrets", () => {
     });
   });
 });
+
+describe("scanText: dotenv parsing reads lines exactly as the former assignment pattern did", () => {
+  const former = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/;
+  const pieces = [
+    "A", "_", "1", "=", " ", "\t", "\n", "\r", "\u2028", "\u2029", "\u00a0", "\ufeff", "export", "API_KEY",
+    "v1X", "'", '"', "#", "export ", "SECRET", "-", ".",
+  ];
+
+  function* lines(depth: number, prefix: string): Generator<string> {
+    yield prefix;
+    if (depth === 0) return;
+    for (const piece of pieces) yield* lines(depth - 1, prefix + piece);
+  }
+
+  it("agrees with the pattern on every short combination of names, spaces, exports and line breaks", () => {
+    let checked = 0;
+    let flagged = 0;
+    for (const line of lines(4, "")) {
+      if (/\r?\n/.test(line)) continue;
+      const match = former.exec(line);
+      const expected = match !== null && !isPlaceholder(match[1] as string, match[2] as string);
+      const actual = scanText(".env", line).some((finding) => finding.kind === "env-assignment");
+      expect(actual, JSON.stringify(line)).toBe(expected);
+      checked += 1;
+      if (expected) flagged += 1;
+    }
+    expect(checked).toBeGreaterThan(10_000);
+    expect(flagged).toBeGreaterThan(100);
+  });
+
+  it("stays linear on the hostile shapes CodeQL and fuzzing point at", () => {
+    // Load-tolerant: each hostile input is timed against the same shape at a quarter of the size.
+    // A linear scan takes about 4 times as long; a polynomial one about 16 times or more.
+    const shapes: [string, (n: number) => string][] = [
+      ["spaces before a carriage return", (n: number): string => "A=" + " ".repeat(n) + "x\r"],
+      ["spaces then a newline", (n: number): string => "A=" + " ".repeat(n) + "\n"],
+      ["export and spaces around =", (n: number): string => "export" + " ".repeat(n) + "=" + " ".repeat(n)],
+      ["spaces before =", (n: number): string => "A" + " ".repeat(n) + "="],
+      ["export and newlines", (n: number): string => "export" + "\n".repeat(n) + "A=x"],
+      ["a long name and a line separator", (n: number): string => "_" + "_".repeat(n) + "=" + "\u2028"],
+    ];
+    const time = (text: string): number => {
+      const started = performance.now();
+      scanText(".env", text);
+      return performance.now() - started;
+    };
+    for (const [label, make] of shapes) {
+      const small = Math.min(...[0, 1, 2].map(() => time(make(100_000))));
+      const large = Math.min(...[0, 1, 2].map(() => time(make(400_000))));
+      expect(large, `${label}: ${large.toFixed(1)} ms vs ${small.toFixed(1)} ms`).toBeLessThan(Math.max(small, 5) * 8 + 50);
+    }
+  });
+});
+
+describe("scanText: bearer placeholder values with base64 padding", () => {
+  it.each([["="], ["=="]])("ignores a lowercase placeholder bearer value padded with %s", (padding) => {
+    expect(scanText("a.sh", `Authorization: Bearer synthetic-placeholder-token${padding}`)).toEqual([]);
+  });
+
+  it("still flags a random-looking bearer value with padding", () => {
+    expect(scanText("a.sh", `Authorization: Bearer ${"a1B2".repeat(8)}==`)).toEqual([
+      { file: "a.sh", line: 1, kind: "bearer-token" },
+    ]);
+  });
+
+  it("trims a long run of trailing = in linear time", () => {
+    const started = performance.now();
+    scanText("a.sh", "Bearer " + "=".repeat(1_000_000));
+    expect(performance.now() - started).toBeLessThan(5_000);
+  });
+});

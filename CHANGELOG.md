@@ -24,6 +24,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - CHANGELOG: the headings for 0.1.0, 0.2.0 and 0.2.1 no longer say "not yet released"; they carry their release dates.
 - Tests: the linearity checks in `test/privateKey.test.ts` compare a large input with a quarter-size one instead of a fixed 1000 ms budget, so a busy machine no longer fails them while quadratic growth still does.
 
+### Fixed
+
+- Feedback redaction: the home directory's trailing `/` and `\` characters are now trimmed by a linear scan instead of a `/[\\/]+$/` replace, which CodeQL flagged as polynomial (`js/polynomial-redos`). Results are unchanged.
+- Secret scan: trailing `=` padding on bearer values is trimmed by a linear scan, and dotenv assignment lines are read by a single forward scan instead of a regular expression; CodeQL flagged both as polynomial (`js/polynomial-redos`). Findings are unchanged, checked against the former pattern on every short combination of names, spaces, `export` prefixes and line breaks.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added

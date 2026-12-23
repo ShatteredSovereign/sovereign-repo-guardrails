@@ -92,6 +92,13 @@ export function isPlaceholder(name, value) {
         return true;
     return PLACEHOLDER_VALUE.test(unquoted) || PLACEHOLDER_FILL.test(unquoted) || PLACEHOLDER_WORD.test(unquoted);
 }
+/** `value` without its trailing `=` characters, by a scan from the end that is linear in the length. */
+function trimTrailingEquals(value) {
+    let end = value.length;
+    while (end > 0 && value.charCodeAt(end - 1) === 0x3d)
+        end -= 1;
+    return value.slice(0, end);
+}
 /**
  * True when text that a credential pattern matched is a stand-in, not a key: a run of ten identical
  * characters (ghp_xxxxxxxx...), or a value made only of lowercase words (xoxb-test-token,
@@ -104,7 +111,7 @@ export function isPlaceholder(name, value) {
 function isPlaceholderCredential(kind, matched) {
     if (REPEATED_RUN.test(matched))
         return true;
-    const value = kind === "bearer-token" ? matched.replace(/^bearer\s+/i, "").replace(/=+$/, "") : matched;
+    const value = kind === "bearer-token" ? trimTrailingEquals(matched.replace(/^bearer\s+/i, "")) : matched;
     return LOWERCASE_WORDS.test(value) || (kind === "bearer-token" && CONSTANT_NAME.test(value));
 }
 /**
