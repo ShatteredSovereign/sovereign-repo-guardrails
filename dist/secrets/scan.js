@@ -12,6 +12,13 @@ import { stagedFiles } from "../gitIndex.js";
 import { hasCredential, isEnvFile, isPlaceholder, LINE_PATTERNS } from "./patterns.js";
 import { privateKeyBlockLines } from "./privateKey.js";
 import { classifyContent, readScannable, SKIP_REASONS } from "./read.js";
+function isIncompleteReason(reason) {
+    return reason === "unreadable" || reason === "too-large";
+}
+/** True when any candidate file was skipped as `unreadable` or `too-large`. */
+export function isScanIncomplete(result) {
+    return result.skippedByReason.unreadable > 0 || result.skippedByReason["too-large"] > 0;
+}
 const DEFAULT_MAX_FILE_BYTES = 5_000_000;
 /** A line carrying this marker is never reported. Use it for test fixtures and documentation. */
 export const ALLOW_MARKER = "guardrails:allow";
@@ -174,16 +181,19 @@ export function scanSecrets(root, options = {}) {
         throw new Error("--staged and --all cannot be combined: staged scans only what is about to be committed.");
     const maxBytes = options.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES;
     const findings = [];
+    const incompleteFiles = [];
     const skippedByReason = Object.fromEntries(SKIP_REASONS.map((reason) => [reason, 0]));
     let filesScanned = 0;
     for (const { file, outcome } of candidates(root, options, maxBytes)) {
         if ("skipped" in outcome) {
             skippedByReason[outcome.skipped] += 1;
+            if (isIncompleteReason(outcome.skipped))
+                incompleteFiles.push({ file, reason: outcome.skipped });
             continue;
         }
         filesScanned += 1;
         findings.push(...scanText(file, outcome.text));
     }
     const filesSkipped = SKIP_REASONS.reduce((total, reason) => total + skippedByReason[reason], 0);
-    return { findings, filesScanned, filesSkipped, skippedByReason };
+    return { findings, filesScanned, filesSkipped, skippedByReason, incompleteFiles, complete: incompleteFiles.length === 0 };
 }

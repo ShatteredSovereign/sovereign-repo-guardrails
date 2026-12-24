@@ -30,3 +30,13 @@ export declare function isUnder(dir: string, file: string): boolean;
  * @throws {Error} When `count` is zero.
  */
 export declare function requireSourceFiles(dir: string, count: number): void;
+/**
+ * Reconcile walked source files against `git ls-files` when inside a git repository.
+ *
+ * Throws if any tracked source file matching `dirs` and `extensions` (outside
+ * default skipped directories and `.d.ts` declarations) is missing from `walked`.
+ * Returns the authoritative candidate file count.
+ */
+export declare function reconcileTrackedSourceFiles(root: string, walked: readonly string[], dirs: readonly string[], extensions: ReadonlySet<string>): number;
+/** Read one source file as UTF-8, failing closed with a clear message on any read error. */
+export declare function readSourceFile(root: string, file: string): string;

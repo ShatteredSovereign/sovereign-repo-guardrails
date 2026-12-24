@@ -16,6 +16,10 @@ export interface SmellReport {
     totals: Counts;
     /** Counts per file, only for files with at least one smell. */
     files: Record<string, Counts>;
+    /** Number of source files measured. */
+    filesChecked: number;
+    /** Authoritative number of candidate source files expected. */
+    filesExpected: number;
 }
 /** Options for measuring. */
 export interface MeasureOptions {

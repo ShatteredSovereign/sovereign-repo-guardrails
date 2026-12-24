@@ -356,6 +356,8 @@ describe("scanSecrets", () => {
       filesScanned: 0,
       filesSkipped: 0,
       skippedByReason: { symlink: 0, "not-a-file": 0, "too-large": 0, binary: 0, unreadable: 0 },
+      incompleteFiles: [],
+      complete: true,
     });
   });
 });

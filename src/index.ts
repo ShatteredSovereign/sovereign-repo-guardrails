@@ -9,9 +9,8 @@ export type { Dependencies } from "./runner.js";
 export { ExitCode } from "./types.js";
 export type { ExitCodeValue, Output } from "./types.js";
 
-export { scanSecrets, scanText } from "./secrets/scan.js";
-export { ALLOW_MARKER } from "./secrets/scan.js";
-export type { ScanOptions, ScanResult, SecretFinding } from "./secrets/scan.js";
+export { ALLOW_MARKER, isScanIncomplete, scanSecrets, scanText } from "./secrets/scan.js";
+export type { IncompleteFile, IncompleteSkipReason, ScanOptions, ScanResult, SecretFinding } from "./secrets/scan.js";
 export type { SecretKind } from "./secrets/patterns.js";
 export { SKIP_REASONS } from "./secrets/read.js";
 export type { SkipReason } from "./secrets/read.js";

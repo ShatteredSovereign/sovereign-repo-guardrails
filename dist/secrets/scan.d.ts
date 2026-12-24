@@ -29,6 +29,15 @@ export interface ScanOptions {
     /** Skip files larger than this many bytes. Default: 5,000,000. */
     maxFileBytes?: number;
 }
+/** Skip reasons that leave a secret scan incomplete and fail closed. */
+export type IncompleteSkipReason = "unreadable" | "too-large";
+/** A candidate file that could not be scanned, leaving the secret scan incomplete. */
+export interface IncompleteFile {
+    /** Path relative to the scan root, with forward slashes. */
+    file: string;
+    /** Why the file could not be scanned. */
+    reason: IncompleteSkipReason;
+}
 /** Aggregated findings and file-skip accounting returned by {@link scanSecrets}. */
 export interface ScanResult {
     /** Findings, in file and line order. */
@@ -39,7 +48,13 @@ export interface ScanResult {
     filesSkipped: number;
     /** How many files were skipped for each reason; the counts add up to `filesSkipped`. */
     skippedByReason: Record<SkipReason, number>;
+    /** Candidate files skipped as `unreadable` or `too-large`. */
+    incompleteFiles?: readonly IncompleteFile[];
+    /** True when every scannable candidate file was checked (no `unreadable` or `too-large` skips). */
+    complete?: boolean;
 }
+/** True when any candidate file was skipped as `unreadable` or `too-large`. */
+export declare function isScanIncomplete(result: ScanResult): boolean;
 /** A line carrying this marker is never reported. Use it for test fixtures and documentation. */
 export declare const ALLOW_MARKER = "guardrails:allow";
 /**
@@ -74,4 +89,7 @@ export declare function scanText(file: string, text: string): SecretFinding[];
  * @param options - Scan options.
  * @throws {Error} When `staged` is combined with `all`, or `root` is not in a git work tree.
  */
-export declare function scanSecrets(root: string, options?: ScanOptions): ScanResult;
+export declare function scanSecrets(root: string, options?: ScanOptions): ScanResult & {
+    incompleteFiles: readonly IncompleteFile[];
+    complete: boolean;
+};

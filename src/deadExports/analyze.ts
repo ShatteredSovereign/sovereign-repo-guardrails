@@ -4,10 +4,9 @@
  * @packageDocumentation
  */
 
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { listFiles, toPosix } from "../files.js";
-import { isUnder, requireSourceFiles, resolveSourceDirs } from "../sourceDirs.js";
+import { isUnder, readSourceFile, reconcileTrackedSourceFiles, requireSourceFiles, resolveSourceDirs } from "../sourceDirs.js";
 import { loadTypeScript } from "../typescript.js";
 import type { TypeScriptApi } from "../typescript.js";
 import { extractFacts } from "./facts.js";
@@ -270,9 +269,9 @@ const ANALYSED_EXTENSIONS: ReadonlySet<string> = new Set([".ts", ".tsx", ".mts",
 export function findDeadExports(root: string, options: FindOptions = {}): DeadExport[] {
   const ts = loadTypeScript([root]);
   const srcDirs = resolveSourceDirs(root, options.srcDirs, ["src"]);
-  const inputs = listFiles(root, root, { extensions: ANALYSED_EXTENSIONS })
-    .filter((file) => !file.endsWith(".d.ts"))
-    .map((file) => ({ path: file, text: readFileSync(path.join(root, file), "utf8") }));
+  const files = listFiles(root, root, { extensions: ANALYSED_EXTENSIONS }).filter((file) => !file.endsWith(".d.ts"));
+  reconcileTrackedSourceFiles(root, files, srcDirs, ANALYSED_EXTENSIONS);
+  const inputs = files.map((file) => ({ path: file, text: readSourceFile(root, file) }));
   for (const dir of srcDirs) requireSourceFiles(dir, inputs.filter((input) => isUnder(dir, input.path)).length);
   return analyzeExports(ts, inputs, {
     isSource: (file) => srcDirs.some((dir) => isUnder(dir, file)),

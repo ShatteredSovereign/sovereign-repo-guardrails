@@ -44,9 +44,9 @@ describe("listFiles", () => {
     expect(listFiles(root, root, { includeSpecial: true, extensions: new Set([".ts"]) })).toEqual(["link.ts", "real/a.ts", "real/b.ts"]);
   });
 
-  it("returns nothing for a directory that does not exist", () => {
+  it("fails closed for a directory that does not exist", () => {
     const root = makeProject({});
-    expect(listFiles(root, path.join(root, "missing"))).toEqual([]);
+    expect(() => listFiles(root, path.join(root, "missing"))).toThrow("Could not read directory");
   });
 
 });

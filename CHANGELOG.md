@@ -2,6 +2,15 @@
 
 All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.1] - 2026-12-24
+
+### Fixed
+
+- Fail-closed scan completeness and authoritative file-count reconciliation:
+  - `secrets`: CLI now fails closed with exit code 2 (`ExitCode.Failure`) whenever any candidate file is skipped as `unreadable` or `too-large`, printing explicit counts and offending paths in text/SARIF stderr output and exposing `complete` and `incompleteFiles` in JSON output and `ScanResult` (while keeping legitimate `binary`, `symlink`, and `not-a-file` skips clean).
+  - `files`: `gitTrackedFiles` no longer silently falls back to a filesystem walk when `git ls-files -z` fails inside a git repository (`ENOBUFS`, timeout, corrupt index, or missing `git`); `listFiles` now throws loudly on unreadable or missing directories instead of returning `[]`.
+  - `ratchet` and `dead-exports`: reconcile walked source files against authoritative `git ls-files -z` tracked source files (failing closed if any tracked source file is missing or unreadable), report `Checked X of Y source files` in `ratchet` text output, and include `filesChecked` / `filesExpected` in JSON output and `SmellReport`.
+
 ## [0.4.0] - 2026-12-24
 
 ### Added

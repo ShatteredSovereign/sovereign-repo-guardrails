@@ -5,7 +5,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import type { Dirent } from "node:fs";
 import path from "node:path";
 
@@ -33,9 +33,24 @@ interface ListOptions {
   includeSpecial?: boolean;
 }
 
+/** Options for {@link gitTrackedFiles}. */
+export interface GitTrackedFilesOptions {
+  /** Maximum stdout buffer in bytes for `git ls-files -z`. Default: 256 MiB. */
+  maxBuffer?: number;
+  /** Timeout in milliseconds for `git ls-files -z`. Default: 60,000. */
+  timeoutMs?: number;
+  /** Injected git command runner, for deterministic testing of git errors. */
+  exec?: (args: readonly string[], options: { cwd: string; maxBuffer: number; timeout: number }) => string;
+}
+
 /** Convert a path to forward slashes, so output is the same on every platform. */
 export function toPosix(file: string): string {
   return file.split(path.sep).join("/");
+}
+
+/** True when any directory segment of a POSIX relative path is in `skipDirs`. */
+export function isInSkippedDir(posixPath: string, skipDirs: ReadonlySet<string> = DEFAULT_SKIP_DIRS): boolean {
+  return posixPath.split("/").slice(0, -1).some((segment) => skipDirs.has(segment));
 }
 
 /** True for a regular file, and for anything else only when the caller asked for special entries. */
@@ -43,16 +58,7 @@ function isListed(entry: Dirent, options: ListOptions): boolean {
   return entry.isFile() || options.includeSpecial === true;
 }
 
-/**
- * Recursively list the files under `dir`, as POSIX paths relative to `root`,
- * sorted. A directory that cannot be read is treated as empty. Symbolic links are
- * never followed: a link to a directory is not entered, so a link cannot make the
- * walk loop or leave the root.
- *
- * @param root - The path the results are relative to.
- * @param dir - The directory to walk (absolute, or relative to the working directory).
- * @param options - Skip and filter rules.
- */
+const DEFAULT_GIT_MAX_BUFFER = 256 * 1024 * 1024;
 const GIT_LS_TIMEOUT_MS = 60_000;
 
 function matchesExtension(name: string, extensions: ReadonlySet<string> | undefined): boolean {
@@ -62,8 +68,8 @@ function matchesExtension(name: string, extensions: ReadonlySet<string> | undefi
 function readDirEntries(dir: string): Dirent[] {
   try {
     return readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return []; // Unreadable or missing directories are skipped by design.
+  } catch (error) {
+    throw new Error(`Could not read directory ${dir}: ${(error as Error).message}`, { cause: error });
   }
 }
 
@@ -83,29 +89,59 @@ function walkDir(root: string, current: string, options: ListOptions, found: str
   }
 }
 
-/** Recursively list files under `dir` as sorted POSIX paths relative to `root`, never following symlinks. */
+/**
+ * Recursively list files under `dir` as sorted POSIX paths relative to `root`, never
+ * following symlinks. Throws if `dir` or any walked subdirectory cannot be read.
+ */
 export function listFiles(root: string, dir: string, options: ListOptions = {}): string[] {
   const found: string[] = [];
   walkDir(root, dir, options, found);
   return found.sort();
 }
 
+function hasGitMarker(root: string): boolean {
+  let current = path.resolve(root);
+  for (;;) {
+    if (existsSync(path.join(current, ".git"))) return true;
+    const parent = path.dirname(current);
+    if (parent === current) return false;
+    current = parent;
+  }
+}
+
+function defaultGitExec(args: readonly string[], options: { cwd: string; maxBuffer: number; timeout: number }): string {
+  return execFileSync("git", args, {
+    cwd: options.cwd,
+    encoding: "utf8",
+    maxBuffer: options.maxBuffer,
+    timeout: options.timeout,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+}
+
+function formatGitFailure(root: string, error: unknown): string {
+  const err = error as NodeJS.ErrnoException & { stderr?: string };
+  const stderr = typeof err.stderr === "string" ? err.stderr.trim() : "";
+  const detail = stderr !== "" ? stderr : err.message;
+  return `git ls-files failed in ${root}: ${detail}`;
+}
+
 /**
  * List the files tracked by git in `root`, as POSIX paths relative to it.
  *
- * @returns The paths, or `null` when `root` is not a git work tree or git is not available.
+ * Returns `null` only when `root` is genuinely outside a git work tree. Inside a
+ * git repository, any `git ls-files` failure (such as `ENOBUFS`, timeout, missing
+ * `git`, or a corrupt index) throws instead of falling back silently.
  */
-export function gitTrackedFiles(root: string): string[] | null {
+export function gitTrackedFiles(root: string, options: GitTrackedFilesOptions = {}): string[] | null {
+  if (!hasGitMarker(root)) return null;
+  const runner = options.exec ?? defaultGitExec;
+  const maxBuffer = options.maxBuffer ?? DEFAULT_GIT_MAX_BUFFER;
+  const timeout = options.timeoutMs ?? GIT_LS_TIMEOUT_MS;
   try {
-    const stdout = execFileSync("git", ["ls-files", "-z"], {
-      cwd: root,
-      encoding: "utf8",
-      maxBuffer: 256 * 1024 * 1024,
-      timeout: GIT_LS_TIMEOUT_MS,
-      stdio: ["ignore", "pipe", "ignore"],
-    });
+    const stdout = runner(["ls-files", "-z"], { cwd: root, maxBuffer, timeout });
     return stdout.split("\0").filter((entry) => entry !== "");
-  } catch {
-    return null; // Not a repository, or git is missing: the caller falls back to a directory walk.
+  } catch (error) {
+    throw new Error(formatGitFailure(root, error), { cause: error });
   }
 }
