@@ -25,7 +25,8 @@ Commands:
   audit          Run npm audit for every package-lock.json and summarise it.
   ratchet        Fail when smell counts rise above a baseline. Needs TypeScript.
   feedback       Report a bug or request a feature (opens a pre-filled GitHub issue).
-  check-update   Ask npm once whether a newer version is published (manual only; --json).
+  check-update   Ask npm once whether a newer version is published (manual only; --apply, --dry-run, --json).
+  update         Upgrade a global install (or print the exact upgrade command; --dry-run, --json).
   help           Show this message.
   --version, -v  Print the version and exit.
 
