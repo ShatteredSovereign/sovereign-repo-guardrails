@@ -1,4 +1,4 @@
-name: Sovereign PR Gate
+name: PR Gate
 
 on:
   pull_request:
@@ -7,29 +7,25 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  gate:
+  deterministic-gate:
     name: Sovereign Deterministic PR Gate
     runs-on: ubuntu-latest
-    timeout-minutes: 10
     steps:
-      - name: Checkout PR head
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-
-      - name: Setup Node.js
-        uses: actions/setup-node@53b83947a5a98c8d113130e5653772eb3549c768 # v6.3.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
+          node-version: 22
           cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build and verify coverage
-        run: npm run build && npm run test:coverage
-
-      - name: Run Sovereign Repo Standard (strict)
-        run: npx --yes sovereign-repo-standard@0.4.0 audit . --strict
-
-      - name: Run Sovereign Repo Guardrails
-        run: node dist/bin.js secrets --root . && node dist/bin.js audit --root .
+      - run: npm ci
+      - run: npm run verify
+      - name: Run sovereign-repo-guardrails secrets
+        run: node dist/bin.js secrets --root .
+      - name: Run sovereign-repo-guardrails audit
+        run: node dist/bin.js audit --root .
+      - name: Run sovereign-repo-standard PR gate
+        run: npx --yes sovereign-repo-standard@0.4.0 pr-gate . --strict >> "$GITHUB_STEP_SUMMARY"
