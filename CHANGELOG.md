@@ -2,6 +2,12 @@
 
 All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.3.2] - 2026-12-23
+
+### Changed
+
+- Release: first version published to npm from GitHub Actions with npm trusted publishing (OIDC), with no npm token. The code is the same as 0.3.1.
+
 ## [0.3.1] - 2026-12-23
 
 ### Fixed
