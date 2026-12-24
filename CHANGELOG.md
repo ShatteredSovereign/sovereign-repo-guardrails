@@ -2,6 +2,12 @@
 
 All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.2] - 2026-12-24
+
+### Fixed
+
+- Default `secrets` scans and `ratchet` / `dead-exports` source-file reconciliation now include untracked files that are not gitignored (`git ls-files --cached --others --exclude-standard -z`), so a secret or source file created locally before `git add` is no longer skipped. Gitignored files stay excluded. `secrets --staged` still scans only the index, for pre-commit hooks. Inside a git repository, a `git ls-files` failure still throws instead of falling back to a directory walk.
+
 ## [0.4.1] - 2026-12-24
 
 ### Fixed

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { gitTrackedFiles, isInSkippedDir, listFiles } from "../src/files.js";
 import { ExitCode, findDeadExports, isScanIncomplete, measureProject, run, scanSecrets } from "../src/index.js";
 import { readSourceFile } from "../src/sourceDirs.js";
-import { makeProject, trackAll } from "./helpers/project.js";
+import { makeProject, trackAll, trySymlink } from "./helpers/project.js";
 
 function cli(args: string[]): { code: number; out: string; err: string } {
   let out = "";
@@ -188,6 +188,34 @@ describe("fail-closed ratchet and dead-exports file reconciliation", () => {
     } finally {
       chmodSync(locked, 0o644);
     }
+  });
+
+  it("counts an untracked non-gitignored source file in ratchet reconciliation", () => {
+    const root = makeProject({ "src/a.ts": "export const a = 1;\n" });
+    trackAll(root);
+    writeFileSync(path.join(root, "src", "fresh.ts"), "export const fresh = 2;\n");
+    const report = measureProject(root);
+    expect(report.filesChecked).toBe(2);
+    expect(report.filesExpected).toBe(2);
+  });
+
+  it("fails closed when an untracked non-gitignored source file is missing from the walk", () => {
+    const root = makeProject({ "src/a.ts": "export const a = 1;\n" });
+    trackAll(root);
+    if (!trySymlink(path.join(root, "src", "a.ts"), path.join(root, "src", "fresh.ts"))) return;
+    expect(() => measureProject(root)).toThrow("Incomplete source file scan:");
+    expect(() => measureProject(root)).toThrow("src/fresh.ts");
+    expect(() => findDeadExports(root)).toThrow("src/fresh.ts");
+  });
+
+  it("does not reconcile a gitignored untracked source file", () => {
+    const root = makeProject({ "src/a.ts": "export const a = 1;\n", ".gitignore": "src/ignored.ts\n" });
+    trackAll(root);
+    if (!trySymlink(path.join(root, "src", "a.ts"), path.join(root, "src", "ignored.ts"))) return;
+    const report = measureProject(root);
+    expect(report.filesChecked).toBe(1);
+    expect(report.filesExpected).toBe(1);
+    expect(() => findDeadExports(root)).not.toThrow();
   });
 
   it("ignores tracked files inside default skipped directories like dist/ when reconciling --src .", () => {

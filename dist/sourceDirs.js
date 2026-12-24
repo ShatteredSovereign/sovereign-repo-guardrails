@@ -66,11 +66,12 @@ function isTrackedCandidate(file, dirs, extensions) {
         dirs.some((dir) => isUnder(dir, file)));
 }
 /**
- * Reconcile walked source files against `git ls-files` when inside a git repository.
+ * Reconcile walked source files against git's file list when inside a git repository.
  *
- * Throws if any tracked source file matching `dirs` and `extensions` (outside
- * default skipped directories and `.d.ts` declarations) is missing from `walked`.
- * Returns the authoritative candidate file count.
+ * The list is tracked files plus untracked files that are not gitignored. Throws if
+ * any such source file matching `dirs` and `extensions` (outside default skipped
+ * directories and `.d.ts` declarations) is missing from `walked`. Returns the
+ * authoritative candidate file count.
  */
 export function reconcileTrackedSourceFiles(root, walked, dirs, extensions) {
     const tracked = gitTrackedFiles(root);

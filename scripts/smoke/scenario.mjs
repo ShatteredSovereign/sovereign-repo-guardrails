@@ -78,13 +78,16 @@ write(repo, {
   "keys/id_rsa": `${pemBlock}\n`,
   "docs/notes.md": pemProse,
   "src/fixture.ts": `// secret-scan: allow public test fixture\nexport const fixture = "${fake.github}";\n`,
-  ".gitignore": "node_modules\n",
+  ".gitignore": "node_modules\nignored-secret.ts\n",
 });
 const git = (...args) => execFileSync("git", args, { cwd: repo, stdio: "pipe" });
 git("init", "-q");
 git("add", "package.json", "src", "test", ".env", "keys", "docs", ".gitignore");
 git("-c", "user.name=smoke", "-c", "user.email=smoke@example.invalid", "commit", "-qm", "sample");
-write(repo, { "untracked.ts": `export const t = "${fake.github}";\n` });
+write(repo, {
+  "untracked.ts": `export const t = "${fake.github}";\n`,
+  "ignored-secret.ts": `export const t = "${fake.github}";\n`,
+});
 
 const checks = [
   [
@@ -120,16 +123,18 @@ const checks = [
         assert.ok(r.out.includes(line), `missing "${line}" in:\n${r.out}`);
       }
       assert.ok(!r.out.includes("src/config.ts:3"), "guardrails:allow line was reported");
-      assert.ok(!r.out.includes("untracked.ts"), "untracked file scanned without --all");
+      assert.ok(r.out.includes("untracked.ts:1  provider-key"), "untracked non-gitignored file was not scanned");
+      assert.ok(!r.out.includes("ignored-secret.ts"), "gitignored file scanned without --all");
       assert.ok(!r.out.includes("docs/notes.md"), "a private-key header in prose was reported");
       assert.ok(!r.out.includes("src/fixture.ts"), "a reasoned secret-scan: allow line was reported");
       for (const secret of Object.values(fake)) assert.ok(!r.out.includes(secret), "secret text leaked into output");
     },
   ],
   [
-    "secrets --all includes untracked files; --json is valid JSON",
+    "secrets --all includes gitignored files; --json is valid JSON",
     () => {
       assert.ok(cli(repo, "secrets", "--all").out.includes("untracked.ts:1  provider-key"));
+      assert.ok(cli(repo, "secrets", "--all").out.includes("ignored-secret.ts:1  provider-key"));
       const json = JSON.parse(cli(repo, "secrets", "--json").out);
       assert.ok(Array.isArray(json.findings) && json.findings.length >= 5);
     },

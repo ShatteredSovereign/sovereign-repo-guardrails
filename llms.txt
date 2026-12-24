@@ -6,7 +6,7 @@ Node.js 22.12 or newer. ESM only. MIT license. Published on npm as `sovereign-re
 
 ## When to use
 
-- You want a small, dependency-free CI or pre-commit check for a repository: credential-shaped text in tracked or staged files, exports that no production code uses, an npm audit summary, and smell counts that must not rise.
+- You want a small, dependency-free CI or pre-commit check for a repository: credential-shaped text in tracked, untracked non-ignored, or staged files, exports that no production code uses, an npm audit summary, and smell counts that must not rise.
 - You want findings that are safe to paste into an issue or log, because `secrets` reports file, line and kind, never the matched text.
 - You want SARIF 2.1.0 output for GitHub code scanning (`secrets` and `ratchet`).
 

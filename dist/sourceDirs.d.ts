@@ -31,11 +31,12 @@ export declare function isUnder(dir: string, file: string): boolean;
  */
 export declare function requireSourceFiles(dir: string, count: number): void;
 /**
- * Reconcile walked source files against `git ls-files` when inside a git repository.
+ * Reconcile walked source files against git's file list when inside a git repository.
  *
- * Throws if any tracked source file matching `dirs` and `extensions` (outside
- * default skipped directories and `.d.ts` declarations) is missing from `walked`.
- * Returns the authoritative candidate file count.
+ * The list is tracked files plus untracked files that are not gitignored. Throws if
+ * any such source file matching `dirs` and `extensions` (outside default skipped
+ * directories and `.d.ts` declarations) is missing from `walked`. Returns the
+ * authoritative candidate file count.
  */
 export declare function reconcileTrackedSourceFiles(root: string, walked: readonly string[], dirs: readonly string[], extensions: ReadonlySet<string>): number;
 /** Read one source file as UTF-8, failing closed with a clear message on any read error. */
