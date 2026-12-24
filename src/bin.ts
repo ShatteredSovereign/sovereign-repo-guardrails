@@ -5,24 +5,33 @@
  * @packageDocumentation
  */
 import { readFileSync } from "node:fs";
-import { runCheckUpdate } from "./checkUpdate.js";
+import { handleUpdateCommand } from "./updateCommand.js";
+import { buildAgeHintLine, TOOL_RELEASE_DATE } from "./updateNotice.js";
 import { run } from "./runner.js";
 import { processTerminalFacts } from "./starLinks.js";
 import { feedbackMain, realProcess } from "./feedbackSystem.js";
 
 const args = process.argv.slice(2);
-if (args[0] === "check-update") {
-  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { name: string; version: string };
-  process.exitCode = await runCheckUpdate(args.slice(1), pkg, {
-    out: (text) => void process.stdout.write(text),
-    err: (text) => void process.stderr.write(text),
-  }, { command: "npx " + pkg.name });
+const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { name: string; version: string };
+const io = {
+  out: (text: string): void => { void process.stdout.write(text); },
+  err: (text: string): void => { void process.stderr.write(text); },
+};
+
+if (args[0] === "check-update" || args[0] === "update") {
+  process.exitCode = await handleUpdateCommand(args[0], args.slice(1), {
+    pkg,
+    io,
+    options: {
+      command: "npx " + pkg.name,
+      ...(process.argv[1] !== undefined ? { scriptPath: process.argv[1] } : {}),
+      env: process.env,
+    },
+  });
 } else if (args[0] === "feedback") {
-  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { name: string; version: string };
   process.exitCode = await feedbackMain(args.slice(1), { pkg, command: "npx " + pkg.name }, realProcess());
 } else if (args.length === 1 && (args[0] === "--version" || args[0] === "-v")) {
   // Only the version number, on stdout, with exit 0, like most command-line tools.
-  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
   process.stdout.write(pkg.version + "\n");
 } else {
   process.exitCode = run(args, {
@@ -30,3 +39,15 @@ if (args[0] === "check-update") {
     err: (text) => process.stderr.write(text),
   }, { terminal: (a) => processTerminalFacts(a, process.env) });
 }
+
+// Offline build-age hint: stderr only, interactive terminals only, zero network calls.
+const ageHint = buildAgeHintLine({
+  toolName: pkg.name,
+  version: pkg.version,
+  releaseDate: TOOL_RELEASE_DATE,
+  now: new Date(),
+  isStderrTty: process.stderr.isTTY,
+  argv: args,
+  env: process.env,
+});
+if (ageHint !== null) process.stderr.write(ageHint + "\n");
