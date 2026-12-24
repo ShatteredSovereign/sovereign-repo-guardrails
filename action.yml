@@ -28,7 +28,7 @@ inputs:
     description: "Fail the job when the check finds problems (exit code 1). Set to 'false' to report only."
     default: "true"
   package:
-    description: "The npm package spec to run, for example sovereign-repo-guardrails@0.3.1 to pin a version, or the path of a tarball. The default is the latest release. SARIF output needs 0.3.0 or newer."
+    description: "The npm package spec to run, for example sovereign-repo-guardrails@0.3.2 to pin a version, or the path of a tarball. The default is the latest release. SARIF output needs 0.3.0 or newer."
     default: sovereign-repo-guardrails@latest
 
 outputs:
