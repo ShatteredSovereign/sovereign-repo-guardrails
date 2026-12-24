@@ -19,7 +19,7 @@ export interface SecretFinding {
 }
 /** Options for {@link scanSecrets}. */
 export interface ScanOptions {
-    /** Scan every file under the root instead of only files tracked by git. */
+    /** Scan every file under the root instead of tracked and untracked non-ignored files. */
     all?: boolean;
     /**
      * Scan what is staged for the next commit (the index, not the working tree), for use in a
@@ -79,9 +79,9 @@ export declare function scanText(file: string, text: string): SecretFinding[];
 /**
  * Scan a repository for secrets.
  *
- * By default only files tracked by git are scanned (what would be pushed). Outside
- * a git repository, or with `all`, every file under `root` is scanned, except
- * `node_modules`, `.git` and build output. With `staged`, the files staged in the
+ * By default, files tracked by git and untracked files that are not gitignored are
+ * scanned. Outside a git repository, or with `all`, every file under `root` is
+ * scanned, except `node_modules`, `.git` and build output. With `staged`, the files staged in the
  * index are scanned as they will be committed. Symbolic links are never followed, in
  * any mode; each is counted as skipped (see `read.ts`).
  *

@@ -166,9 +166,9 @@ function* candidates(root, options, maxBytes) {
 /**
  * Scan a repository for secrets.
  *
- * By default only files tracked by git are scanned (what would be pushed). Outside
- * a git repository, or with `all`, every file under `root` is scanned, except
- * `node_modules`, `.git` and build output. With `staged`, the files staged in the
+ * By default, files tracked by git and untracked files that are not gitignored are
+ * scanned. Outside a git repository, or with `all`, every file under `root` is
+ * scanned, except `node_modules`, `.git` and build output. With `staged`, the files staged in the
  * index are scanned as they will be committed. Symbolic links are never followed, in
  * any mode; each is counted as skipped (see `read.ts`).
  *

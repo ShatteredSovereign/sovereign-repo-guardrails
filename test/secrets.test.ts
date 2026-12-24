@@ -301,13 +301,25 @@ describe("scanText: dotenv files", () => {
 describe("scanSecrets", () => {
   const secretLine = (): string => `const key = "${fakeSecrets.anthropic()}";\n`;
 
-  it("scans only git-tracked files by default", () => {
+  it("scans git-tracked files and untracked files that are not gitignored by default", () => {
     const root = makeProject({ "tracked.ts": secretLine(), "clean.ts": "export const a = 1;\n" });
     trackAll(root);
     writeFileSync(path.join(root, "untracked.ts"), secretLine());
     const result = scanSecrets(root);
-    expect(result.findings).toEqual([{ file: "tracked.ts", line: 1, kind: "provider-key" }]);
-    expect(result.filesScanned).toBe(2);
+    expect(result.findings.map((finding) => finding.file).sort()).toEqual(["tracked.ts", "untracked.ts"]);
+    expect(result.filesScanned).toBe(3);
+  });
+
+  it("still excludes a gitignored untracked file such as .env", () => {
+    const root = makeProject({
+      "tracked.ts": "export const a = 1;\n",
+      ".gitignore": ".env\n",
+    });
+    trackAll(root);
+    writeFileSync(path.join(root, ".env"), `API_KEY=${fakeSecrets.anthropic()}\n`);
+    writeFileSync(path.join(root, "local.ts"), secretLine());
+    const result = scanSecrets(root);
+    expect(result.findings.map((finding) => finding.file)).toEqual(["local.ts"]);
   });
 
   it("scans untracked files too with `all`", () => {

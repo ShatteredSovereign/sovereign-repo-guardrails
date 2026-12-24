@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { gitTrackedFiles, listFiles, toPosix } from "../src/files.js";
@@ -60,6 +61,43 @@ describe("gitTrackedFiles", () => {
 
   it("returns null outside a git work tree", () => {
     expect(gitTrackedFiles(makeProject({ "a.ts": "" }))).toBeNull();
+  });
+
+  it("includes an untracked file that is not gitignored", () => {
+    const root = makeProject({ "tracked.ts": "" });
+    trackAll(root);
+    writeFileSync(path.join(root, "fresh.ts"), "");
+    expect(gitTrackedFiles(root)?.sort()).toEqual(["fresh.ts", "tracked.ts"]);
+  });
+
+  it("excludes an untracked file matched by .gitignore", () => {
+    const root = makeProject({ "tracked.ts": "", ".gitignore": ".env\n" });
+    trackAll(root);
+    writeFileSync(path.join(root, ".env"), "SECRET=1\n");
+    writeFileSync(path.join(root, "fresh.ts"), "");
+    expect(gitTrackedFiles(root)?.sort()).toEqual([".gitignore", "fresh.ts", "tracked.ts"]);
+  });
+
+  it("deduplicates paths while preserving git order", () => {
+    const root = makeProject({ "a.ts": "" });
+    trackAll(root);
+    const listed = gitTrackedFiles(root, {
+      exec: () => "b.ts\0a.ts\0b.ts\0\0a.ts\0",
+    });
+    expect(listed).toEqual(["b.ts", "a.ts"]);
+  });
+
+  it("asks git for cached and untracked non-ignored files", () => {
+    const root = makeProject({ "a.ts": "" });
+    trackAll(root);
+    let seen: readonly string[] = [];
+    gitTrackedFiles(root, {
+      exec: (args) => {
+        seen = args;
+        return "a.ts\0";
+      },
+    });
+    expect(seen).toEqual(["ls-files", "--cached", "--others", "--exclude-standard", "-z"]);
   });
 });
 

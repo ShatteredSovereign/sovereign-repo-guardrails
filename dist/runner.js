@@ -20,7 +20,7 @@ import { ExitCode } from "./types.js";
 export const USAGE = `Usage: sovereign-repo-guardrails <command> [options]
 
 Commands:
-  secrets        Find text shaped like credentials in tracked files (never prints the text).
+  secrets        Find text shaped like credentials in tracked and untracked non-ignored files (never prints the text).
   dead-exports   List exports that no production code uses. Needs TypeScript.
   audit          Run npm audit for every package-lock.json and summarise it.
   ratchet        Fail when smell counts rise above a baseline. Needs TypeScript.
@@ -39,7 +39,7 @@ Options for every command:
                  is not --root (for example the repository root when --root is a sub-folder).
 
 secrets:
-  --all          Scan every file under the root, not only git-tracked files.
+  --all          Scan every file under the root, including gitignored files.
   --staged       Scan what is staged for the next commit, as it will be committed (for a
                  pre-commit hook). Needs a git work tree; cannot be combined with --all.
 

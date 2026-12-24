@@ -18,9 +18,9 @@ interface ListOptions {
 }
 /** Options for {@link gitTrackedFiles}. */
 export interface GitTrackedFilesOptions {
-    /** Maximum stdout buffer in bytes for `git ls-files -z`. Default: 256 MiB. */
+    /** Maximum stdout buffer in bytes for `git ls-files`. Default: 256 MiB. */
     maxBuffer?: number;
-    /** Timeout in milliseconds for `git ls-files -z`. Default: 60,000. */
+    /** Timeout in milliseconds for `git ls-files`. Default: 60,000. */
     timeoutMs?: number;
     /** Injected git command runner, for deterministic testing of git errors. */
     exec?: (args: readonly string[], options: {
@@ -39,7 +39,9 @@ export declare function isInSkippedDir(posixPath: string, skipDirs?: ReadonlySet
  */
 export declare function listFiles(root: string, dir: string, options?: ListOptions): string[];
 /**
- * List the files tracked by git in `root`, as POSIX paths relative to it.
+ * List the files git knows about in `root`, as POSIX paths relative to it:
+ * tracked files, plus untracked files that are not excluded by `.gitignore`
+ * (or the other standard exclude sources).
  *
  * Returns `null` only when `root` is genuinely outside a git work tree. Inside a
  * git repository, any `git ls-files` failure (such as `ENOBUFS`, timeout, missing

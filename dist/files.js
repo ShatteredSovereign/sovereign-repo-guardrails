@@ -91,8 +91,22 @@ function formatGitFailure(root, error) {
     const detail = stderr !== "" ? stderr : err.message;
     return `git ls-files failed in ${root}: ${detail}`;
 }
+/** Split NUL-delimited `git ls-files -z` output, dropping empty records and later duplicates. */
+function uniqueNulPaths(stdout) {
+    const seen = new Set();
+    const files = [];
+    for (const entry of stdout.split("\0")) {
+        if (entry === "" || seen.has(entry))
+            continue;
+        seen.add(entry);
+        files.push(entry);
+    }
+    return files;
+}
 /**
- * List the files tracked by git in `root`, as POSIX paths relative to it.
+ * List the files git knows about in `root`, as POSIX paths relative to it:
+ * tracked files, plus untracked files that are not excluded by `.gitignore`
+ * (or the other standard exclude sources).
  *
  * Returns `null` only when `root` is genuinely outside a git work tree. Inside a
  * git repository, any `git ls-files` failure (such as `ENOBUFS`, timeout, missing
@@ -105,8 +119,12 @@ export function gitTrackedFiles(root, options = {}) {
     const maxBuffer = options.maxBuffer ?? DEFAULT_GIT_MAX_BUFFER;
     const timeout = options.timeoutMs ?? GIT_LS_TIMEOUT_MS;
     try {
-        const stdout = runner(["ls-files", "-z"], { cwd: root, maxBuffer, timeout });
-        return stdout.split("\0").filter((entry) => entry !== "");
+        const stdout = runner(["ls-files", "--cached", "--others", "--exclude-standard", "-z"], {
+            cwd: root,
+            maxBuffer,
+            timeout,
+        });
+        return uniqueNulPaths(stdout);
     }
     catch (error) {
         throw new Error(formatGitFailure(root, error), { cause: error });

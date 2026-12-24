@@ -60,7 +60,7 @@ describe("secrets", () => {
     const root = makeProject({ "tracked.ts": "x\n" });
     trackAll(root);
     writeFileSync(path.join(root, "loose.ts"), `${fakeSecrets.xai()}\n`);
-    expect(cli(["secrets", "--root", root]).code).toBe(ExitCode.Ok);
+    expect(cli(["secrets", "--root", root]).code).toBe(ExitCode.Findings);
     const result = cli(["secrets", "--root", root, "--all", "--json"]);
     expect(result.code).toBe(ExitCode.Findings);
     expect((JSON.parse(result.out) as { findings: unknown[] }).findings).toHaveLength(1);
