@@ -23,13 +23,17 @@ export type ModuleUse =
  * Skip the wrappers around a value that do not change which value it is: `await`, parentheses,
  * `!`, `as`, `satisfies` and angle-bracket assertions.
  */
+function isTransparentWrapper(ts: TypeScriptApi, node: Node): node is Node & { readonly expression: Node } {
+  if (ts.isAwaitExpression(node) || ts.isParenthesizedExpression(node) || ts.isNonNullExpression(node)) return true;
+  return ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isTypeAssertionExpression(node);
+}
+
+/** Strip transparent TypeScript/JS expression wrappers (parens, await, casts, non-null) around a node. */
 export function unwrap(ts: TypeScriptApi, node: Node): Node {
   let current = node;
   for (;;) {
     const parent = current.parent;
-    const transparent =
-      ts.isAwaitExpression(parent) || ts.isParenthesizedExpression(parent) || ts.isNonNullExpression(parent) ||
-      ts.isAsExpression(parent) || ts.isSatisfiesExpression(parent) || ts.isTypeAssertionExpression(parent);
+    const transparent = isTransparentWrapper(ts, parent);
     if (!transparent || parent.expression !== current) return current;
     current = parent;
   }
@@ -125,10 +129,17 @@ function fromPromiseMember(ts: TypeScriptApi, parent: Node, used: Node): ModuleU
  * @param ts - The TypeScript compiler API.
  * @param used - The expression, already stripped of wrappers by {@link unwrap}.
  */
+function fallbackUse(ts: TypeScriptApi, parent: Node, used: Node): ModuleUse {
+  const member = fromPromiseMember(ts, parent, used) ?? fromAccess(ts, parent, used);
+  if (member !== undefined) return member;
+  return { names: isDestructuringAssignment(ts, parent, used) ? assignmentNames(ts, parent.left) : [ALL] };
+}
+
+/** Classify how a module value is consumed at its parent AST node. */
 export function describeUse(ts: TypeScriptApi, used: Node): ModuleUse {
   const parent = used.parent;
   if (ts.isVariableDeclaration(parent) && parent.initializer === used) return fromDeclaration(ts, parent);
   if (ts.isArrowFunction(parent) && parent.body === used) return { returnedFrom: parent };
   if (ts.isReturnStatement(parent)) return fromReturn(ts, parent);
-  return fromPromiseMember(ts, parent, used) ?? fromAccess(ts, parent, used) ?? { names: isDestructuringAssignment(ts, parent, used) ? assignmentNames(ts, parent.left) : [ALL] };
+  return fallbackUse(ts, parent, used);
 }

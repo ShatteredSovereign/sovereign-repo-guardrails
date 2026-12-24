@@ -62,7 +62,8 @@ const TEST_FILE = /(^|\/)(__tests__|tests?)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
 
 /** True for files that hold tests, by directory or file-name convention. */
 export function isTestFile(file: string): boolean {
-  return TEST_FILE.test(file);
+  const normalized = file.replaceAll("\\", "/");
+  return TEST_FILE.test(normalized);
 }
 
 interface UseFlags {
@@ -92,7 +93,7 @@ function collectFacts(
   const facts = new Map<string, FileFacts>();
   const uses: UseMap = new Map();
   for (const file of files) {
-    const fileFacts = extractFacts(ts, file.path, file.text, (specifier) => resolveSpecifier(known, file.path, specifier), commandCalls);
+    const fileFacts = extractFacts({ ts, filePath: file.path, text: file.text, resolve: (specifier) => resolveSpecifier(known, file.path, specifier), commandCalls });
     facts.set(file.path, fileFacts);
     const fromTest = isTestFile(file.path);
     for (const { target, name } of fileFacts.references.filter((ref) => ref.target !== file.path)) {
@@ -113,17 +114,28 @@ function markEntryReexports(facts: ReadonlyMap<string, FileFacts>, uses: UseMap,
 }
 
 /** Pass what is used of one barrel on to the files it re-exports. Returns true when that is new. */
+function propagateStarUses(
+  uses: UseMap,
+  target: string,
+  used: readonly [string, UseFlags][],
+  shadowed: ReadonlySet<string>,
+): boolean {
+  let changed = false;
+  for (const [name, flags] of used) {
+    if (name !== "default" && !shadowed.has(name) && markUsed(uses, target, name, flags)) changed = true;
+  }
+  return changed;
+}
+
 function passOnUses(file: string, fileFacts: FileFacts, uses: UseMap): boolean {
-  const own = new Set(fileFacts.exports.map((exported) => exported.name));
-  const exposed = new Set(fileFacts.namedReexports.map((reexport) => reexport.exposed));
+  const shadowed = new Set([
+    ...fileFacts.exports.map((exported) => exported.name),
+    ...fileFacts.namedReexports.map((reexport) => reexport.exposed),
+  ]);
   const used = [...(uses.get(file) ?? [])];
   let changed = false;
   for (const target of fileFacts.starReexports) {
-    for (const [name, flags] of used) {
-      // `export *` never re-exports `default`, and a local declaration or a named re-export shadows it.
-      const shadowed = own.has(name) || exposed.has(name);
-      if (name !== "default" && !shadowed && markUsed(uses, target, name, flags)) changed = true;
-    }
+    if (propagateStarUses(uses, target, used, shadowed)) changed = true;
   }
   for (const reexport of fileFacts.namedReexports) {
     const flags = combinedFlags(uses.get(file), reexport.exposed);
@@ -169,18 +181,34 @@ function commandRegistrations(facts: ReadonlyMap<string, FileFacts>): Map<string
 }
 
 /** The category of an export, or `null` when production code in another file uses it. */
-function categorise(
-  exported: ExportedName,
-  declaring: string,
-  facts: FileFacts,
-  byName: Map<string, UseFlags> | undefined,
-  registeredBy: ReadonlySet<string> | undefined,
-): DeadExportCategory | null {
+interface CategoriseInput {
+  readonly exported: ExportedName;
+  readonly declaring: string;
+  readonly facts: FileFacts;
+  readonly byName: Map<string, UseFlags> | undefined;
+  readonly registeredBy: ReadonlySet<string> | undefined;
+}
+
+function categorise({ exported, declaring, facts, byName, registeredBy }: CategoriseInput): DeadExportCategory | null {
   const flagged = [byName?.get(exported.name), byName?.get("*")];
   if (flagged.some((flags) => flags?.prod)) return null;
   if ([...(registeredBy ?? [])].some((file) => file !== declaring)) return "command-only";
   if (flagged.some((flags) => flags?.test)) return "tests-only";
   return (facts.ownUses.get(exported.local) ?? 0) > 0 ? "own-file-only" : "unused";
+}
+
+function collectDeadForFile(
+  file: string,
+  fileFacts: FileFacts,
+  byName: Map<string, UseFlags> | undefined,
+  registrations: ReadonlyMap<string, ReadonlySet<string>>,
+): DeadExport[] {
+  const out: DeadExport[] = [];
+  for (const exported of fileFacts.exports) {
+    const category = categorise({ exported, declaring: file, facts: fileFacts, byName, registeredBy: registrations.get(exported.name) });
+    if (category !== null) out.push({ file, name: exported.name, line: exported.line, category });
+  }
+  return out;
 }
 
 /**
@@ -212,10 +240,7 @@ export function analyzeExports(
   const dead: DeadExport[] = [];
   for (const file of examined) {
     const fileFacts = facts.get(file.path) as FileFacts;
-    for (const exported of fileFacts.exports) {
-      const category = categorise(exported, file.path, fileFacts, uses.get(file.path), registrations.get(exported.name));
-      if (category !== null) dead.push({ file: file.path, name: exported.name, line: exported.line, category });
-    }
+    dead.push(...collectDeadForFile(file.path, fileFacts, uses.get(file.path), registrations));
   }
   return dead.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 }

@@ -193,12 +193,16 @@ function isAbsoluteAnywhere(file: string, p: PathApi): boolean {
  * @param root - The repository root.
  * @param p - Path rules for absolute paths; the host's by default.
  */
+function escapesRoot(rel: string, p: PathApi): boolean {
+  if (rel === "" || rel === ".." || isAbsoluteAnywhere(rel, p)) return true;
+  return rel.startsWith("../") || rel.startsWith("..\\");
+}
+
+/** Convert a finding path to a root-relative POSIX SARIF URI, or `undefined` if it escapes `root`. */
 export function relativeUri(file: string, root: string, p: PathApi = path): string | undefined {
-  if (file === "" || file.includes("\0")) return undefined;
-  const segments = file.split(/[\\/]/);
-  if (segments.includes("..")) return undefined;
+  if (file === "" || file.includes("\0") || file.split(/[\\/]/).includes("..")) return undefined;
   const rel = isAbsoluteAnywhere(file, p) ? p.relative(root, file) : file;
-  if (rel === "" || isAbsoluteAnywhere(rel, p) || rel === ".." || rel.startsWith("../") || rel.startsWith("..\\")) return undefined;
+  if (escapesRoot(rel, p)) return undefined;
   const parts = rel.split(/[\\/]/).filter((part) => part !== "" && part !== ".");
   return parts.length === 0 ? undefined : parts.map(encodeSegment).join("/");
 }
@@ -233,7 +237,15 @@ function locate(file: string, options: SarifOptions, line?: number): unknown {
   return uri === undefined ? { logicalLocations: [{ name: cleanText(file) }] } : physical(uri, line);
 }
 
-function rule(id: string, text: RuleText, help: string, level: "error" | "warning", tag: string): SarifRule {
+interface RuleSpec {
+  readonly id: string;
+  readonly text: RuleText;
+  readonly help: string;
+  readonly level: "error" | "warning";
+  readonly tag: string;
+}
+
+function rule({ id, text, help, level, tag }: RuleSpec): SarifRule {
   return {
     id,
     name: text.name,
@@ -303,7 +315,7 @@ export function secretsToSarif(result: ScanResult, options: SecretsSarifOptions)
   const kinds = [...new Set(result.findings.map((finding) => finding.kind))];
   const seen = new Occurrences();
   return log(
-    kinds.map((kind) => rule("secrets/" + kind, SECRET_RULES[kind], SECRET_HELP, "error", "security")),
+    kinds.map((kind) => rule({ id: "secrets/" + kind, text: SECRET_RULES[kind], help: SECRET_HELP, level: "error", tag: "security" })),
     result.findings.map((finding) => secretResult(finding, kinds, options, seen)),
     options.args ?? [],
     { filesScanned: result.filesScanned, filesSkipped: result.filesSkipped, skippedByReason: result.skippedByReason },
@@ -319,7 +331,7 @@ export function secretsToSarif(result: ScanResult, options: SecretsSarifOptions)
 export function ratchetToSarif(input: RatchetSarifInput, options: SarifOptions): SarifLog {
   const rules = [...new Set(input.regressions.map((change) => change.rule))];
   return log(
-    rules.map((name) => rule("ratchet/" + name, RATCHET_RULES[name], RATCHET_HELP, "warning", "maintainability")),
+    rules.map((name) => rule({ id: "ratchet/" + name, text: RATCHET_RULES[name], help: RATCHET_HELP, level: "warning", tag: "maintainability" })),
     input.regressions.map((change) => ({
       ruleId: "ratchet/" + change.rule,
       ruleIndex: rules.indexOf(change.rule),

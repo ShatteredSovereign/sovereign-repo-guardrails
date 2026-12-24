@@ -33,28 +33,26 @@ function isNamedDeclaration(ctx, node) {
         ts.isTypeAliasDeclaration(node) || ts.isEnumDeclaration(node));
 }
 /** Record the names an `export`-modified declaration exports. */
+function collectVariableExports(ctx, node) {
+    for (const declaration of node.declarationList.declarations) {
+        for (const id of boundNames(ctx.ts, declaration.name))
+            addExport(ctx, id.text, id.text, id);
+    }
+}
 function collectDeclaredExports(ctx, node) {
     const { ts } = ctx;
-    // Only a top-level declaration is an export of the file. An `export` inside a namespace body (or an ambient
-    // `declare module` block) names a member of that namespace, reached as `NS.member`, never the file's own export.
     if (!hasModifier(ctx, node, ts.SyntaxKind.ExportKeyword) || !ts.isSourceFile(node.parent))
         return;
     if (hasModifier(ctx, node, ts.SyntaxKind.DefaultKeyword)) {
         addExport(ctx, "default", "default", node);
+        return;
     }
-    else if (ts.isVariableStatement(node)) {
-        for (const declaration of node.declarationList.declarations) {
-            for (const id of boundNames(ts, declaration.name))
-                addExport(ctx, id.text, id.text, id);
-        }
+    if (ts.isVariableStatement(node)) {
+        collectVariableExports(ctx, node);
+        return;
     }
-    else if (isNamedDeclaration(ctx, node)) {
-        // For invalid source such as `export function () {}` the parser recovers with an empty
-        // identifier; an export with no name is not an export, so it is not recorded.
-        const id = node.name;
-        if (id?.text)
-            addExport(ctx, id.text, id.text, id);
-    }
+    if (isNamedDeclaration(ctx, node) && node.name?.text)
+        addExport(ctx, node.name.text, node.name.text, node.name);
 }
 /** Bind the local name of an import to what it stands for. An import is a use only where the name is read. */
 function bindImport(ctx, name, target, member) {
@@ -62,23 +60,25 @@ function bindImport(ctx, name, target, member) {
     if (binding)
         ctx.modules.set(binding, member === undefined ? { target } : { target, member });
 }
+function bindNamedImports(ctx, bindings, target) {
+    if (!bindings)
+        return;
+    if (ctx.ts.isNamespaceImport(bindings)) {
+        bindImport(ctx, bindings.name, target, undefined);
+        return;
+    }
+    for (const element of bindings.elements)
+        bindImport(ctx, element.name, target, (element.propertyName ?? element.name).text);
+}
 function collectImport(ctx, node) {
-    const { ts } = ctx;
-    if (!ts.isStringLiteral(node.moduleSpecifier) || !node.importClause)
-        return; // `import "./x"` uses no export.
+    if (!ctx.ts.isStringLiteral(node.moduleSpecifier) || !node.importClause)
+        return;
     const target = ctx.resolve(node.moduleSpecifier.text);
     if (target === undefined)
         return;
-    const clause = node.importClause;
-    if (clause.name)
-        bindImport(ctx, clause.name, target, "default");
-    const bindings = clause.namedBindings;
-    if (bindings && ts.isNamespaceImport(bindings))
-        bindImport(ctx, bindings.name, target, undefined);
-    else if (bindings) {
-        for (const element of bindings.elements)
-            bindImport(ctx, element.name, target, (element.propertyName ?? element.name).text);
-    }
+    if (node.importClause.name)
+        bindImport(ctx, node.importClause.name, target, "default");
+    bindNamedImports(ctx, node.importClause.namedBindings, target);
 }
 /** `import lib = require("./x")` binds the whole module. */
 function collectImportEquals(ctx, node) {
@@ -105,27 +105,30 @@ function collectWholeModuleReexport(ctx, node, target) {
     else if (node.exportClause && ctx.ts.isNamespaceExport(node.exportClause))
         addReference(ctx, target, ALL);
 }
+function collectReexportDeclaration(ctx, node, specifier, names) {
+    const target = ctx.resolve(specifier);
+    collectWholeModuleReexport(ctx, node, target);
+    if (target === undefined)
+        return;
+    for (const element of names) {
+        ctx.facts.namedReexports.push({ exposed: element.name.text, target, source: (element.propertyName ?? element.name).text });
+    }
+}
 function collectExportDeclaration(ctx, node) {
     const { ts } = ctx;
     if (ts.isExportAssignment(node)) {
         addExport(ctx, "default", "default", node);
+        return;
     }
-    else if (ts.isExportDeclaration(node)) {
-        const names = listedNames(ctx, node);
-        if (node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
-            const target = ctx.resolve(node.moduleSpecifier.text);
-            collectWholeModuleReexport(ctx, node, target);
-            for (const element of names) {
-                if (target !== undefined) {
-                    ctx.facts.namedReexports.push({ exposed: element.name.text, target, source: (element.propertyName ?? element.name).text });
-                }
-            }
-        }
-        else {
-            for (const element of names)
-                addExport(ctx, element.name.text, (element.propertyName ?? element.name).text, element.name);
-        }
+    if (!ts.isExportDeclaration(node))
+        return;
+    const names = listedNames(ctx, node);
+    if (node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+        collectReexportDeclaration(ctx, node, node.moduleSpecifier.text, names);
+        return;
     }
+    for (const element of names)
+        addExport(ctx, element.name.text, (element.propertyName ?? element.name).text, element.name);
 }
 /** The module a `require("./x")` or `import("./x")` call loads, when its argument is a literal and resolves. */
 function loadedModule(ctx, node) {
@@ -322,23 +325,8 @@ function usagePass(ctx) {
                 addReference(ctx, target, name);
     }
 }
-/**
- * Parse a file and collect its export and reference facts.
- *
- * Names are resolved through lexical scopes, so a parameter, variable, type parameter or class that
- * shadows an import is not a use of it, and an import counts only where its name is read. A module
- * bound to a name (`import * as ns`, `const ns = require(...)`, `import ns = require(...)`, or an alias
- * of one) is credited with just the exports read through it: `ns.a`, `ns["a"]`, `ns.A` in a type, or
- * `const { a } = ns`. A use that cannot be narrowed (passed on, spread, a computed key, `typeof ns`)
- * counts every export.
- *
- * @param ts - The TypeScript compiler API.
- * @param file - POSIX path of the file, used to choose the parser mode.
- * @param text - The file's contents.
- * @param resolve - Resolves this file's relative specifiers.
- * @param commandCalls - Names of calls that register an editor command; their first string argument is recorded.
- */
-export function extractFacts(ts, file, text, resolve, commandCalls) {
+/** Extract exports, references, and re-exports from a single TypeScript/JavaScript source file. */
+export function extractFacts({ ts, filePath: file, text, resolve, commandCalls }) {
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, scriptKind(ts, file));
     const ctx = {
         ts,

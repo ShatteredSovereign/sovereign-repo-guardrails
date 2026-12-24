@@ -18,16 +18,7 @@ interface ListOptions {
 }
 /** Convert a path to forward slashes, so output is the same on every platform. */
 export declare function toPosix(file: string): string;
-/**
- * Recursively list the files under `dir`, as POSIX paths relative to `root`,
- * sorted. A directory that cannot be read is treated as empty. Symbolic links are
- * never followed: a link to a directory is not entered, so a link cannot make the
- * walk loop or leave the root.
- *
- * @param root - The path the results are relative to.
- * @param dir - The directory to walk (absolute, or relative to the working directory).
- * @param options - Skip and filter rules.
- */
+/** Recursively list files under `dir` as sorted POSIX paths relative to `root`, never following symlinks. */
 export declare function listFiles(root: string, dir: string, options?: ListOptions): string[];
 /**
  * List the files tracked by git in `root`, as POSIX paths relative to it.

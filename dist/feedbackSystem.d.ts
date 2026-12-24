@@ -12,6 +12,7 @@ export type SpawnFn = (command: string, args: readonly string[], options: {
     readonly stdio: "ignore" | "pipe";
     readonly detached?: boolean;
     readonly windowsHide: boolean;
+    readonly timeout?: number;
 }) => SpawnedProcess;
 /** The slice of a child process that is used. */
 export interface SpawnedProcess {
@@ -110,13 +111,17 @@ export declare function readFileStart(path: string): string;
  * Run the feedback command against the real terminal, browser and gh tool.
  *
  * @param argv - Arguments after the word "feedback".
- * @param pkg - Package name and version.
- * @param command - How the tool is run, for the help text.
- * @param editor - The editor and its version, if the tool runs inside one.
+ * @param info - Package metadata, CLI command string, and optional editor.
  * @param proc - Process pieces, usually from {@link realProcess}.
  * @returns The exit code.
  */
-export declare function feedbackMain(argv: readonly string[], pkg: {
-    readonly name: string;
-    readonly version: string;
-}, command: string, editor: string | undefined, proc: FeedbackProcess): Promise<number>;
+export interface FeedbackMainInfo {
+    readonly pkg: {
+        readonly name: string;
+        readonly version: string;
+    };
+    readonly command: string;
+    readonly editor?: string;
+}
+/** Run the interactive/CLI `feedback` subcommand with real or injected process I/O. */
+export declare function feedbackMain(argv: readonly string[], info: FeedbackMainInfo, proc: FeedbackProcess): Promise<number>;

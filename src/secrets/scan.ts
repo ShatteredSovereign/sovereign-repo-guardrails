@@ -15,7 +15,6 @@ import type { SecretKind } from "./patterns.js";
 import { privateKeyBlockLines } from "./privateKey.js";
 import { classifyContent, readScannable, SKIP_REASONS } from "./read.js";
 import type { ReadOutcome, SkipReason } from "./read.js";
-import { isWaived } from "./waivers.js";
 
 /** A line that looks like it contains a secret. */
 export interface SecretFinding {
@@ -40,7 +39,7 @@ export interface ScanOptions {
   maxFileBytes?: number;
 }
 
-/** The result of a scan. */
+/** Aggregated findings and file-skip accounting returned by {@link scanSecrets}. */
 export interface ScanResult {
   /** Findings, in file and line order. */
   findings: SecretFinding[];
@@ -53,6 +52,28 @@ export interface ScanResult {
 }
 
 const DEFAULT_MAX_FILE_BYTES = 5_000_000;
+
+/** A line carrying this marker is never reported. Use it for test fixtures and documentation. */
+export const ALLOW_MARKER = "guardrails:allow";
+
+/** The reasoned waiver: `secret-scan: allow` followed by at least one non-space character. */
+const REASONED_WAIVER = /secret-scan:\s*allow\s+\S/;
+
+/** The same waiver as the whole content of a comment line (`//`, `#`, `/*` or a block-comment `*`). */
+const REASONED_COMMENT_LINE = /^\s*(?:\/\/|#|\/\*+|\*)\s*secret-scan:\s*allow\s+\S/;
+
+/**
+ * True when the line at `index` is waived by an inline marker or a reasoned waiver on the line above.
+ *
+ * @param lines - The file's lines.
+ * @param index - 0-based index of the line to check.
+ */
+export function isWaived(lines: readonly string[], index: number): boolean {
+  const line = lines[index] ?? "";
+  if (line.includes(ALLOW_MARKER) || REASONED_WAIVER.test(line)) return true;
+  const above = lines[index - 1];
+  return above !== undefined && REASONED_COMMENT_LINE.test(above);
+}
 
 /** Characters that are not ASCII: only lines containing one can change when normalised. */
 const NON_ASCII = /[^\p{ASCII}]/u;
@@ -122,20 +143,22 @@ function parseAssignmentAt(line: string, start: number): { name: string; value: 
  * non-ASCII characters, folded too: both are tried because folding can change what
  * precedes a key and so what the pattern's boundary sees.
  */
+function matchesAnyForm(kind: SecretKind, pattern: RegExp, forms: readonly string[]): boolean {
+  return forms.some((form) => hasCredential(kind, pattern, form));
+}
+
+function hasEnvSecret(line: string): boolean {
+  const assignment = parseDotenvAssignment(line);
+  return assignment !== null && !isPlaceholder(assignment.name, assignment.value);
+}
+
 function lineKinds(line: string, folded: string, dotenv: boolean): Set<SecretKind> {
   const kinds = new Set<SecretKind>();
   const forms = folded === line ? [line] : [line, folded];
   for (const { kind, pattern } of LINE_PATTERNS) {
-    for (const form of forms) {
-      if (hasCredential(kind, pattern, form)) kinds.add(kind);
-    }
+    if (matchesAnyForm(kind, pattern, forms)) kinds.add(kind);
   }
-  if (dotenv) {
-    const assignment = parseDotenvAssignment(line);
-    if (assignment !== null && !isPlaceholder(assignment.name, assignment.value)) {
-      kinds.add("env-assignment");
-    }
-  }
+  if (dotenv && hasEnvSecret(line)) kinds.add("env-assignment");
   return kinds;
 }
 
@@ -173,11 +196,13 @@ interface Candidate {
 }
 
 /** The files to scan under the options given, each already read. */
+function stagedCandidate(staged: ReturnType<typeof stagedFiles> extends Generator<infer T> ? T : never): Candidate {
+  return { file: staged.path, outcome: "content" in staged ? classifyContent(staged.content) : { skipped: staged.skipped } };
+}
+
 function* candidates(root: string, options: ScanOptions, maxBytes: number): Generator<Candidate> {
   if (options.staged === true) {
-    for (const staged of stagedFiles(root, maxBytes)) {
-      yield { file: staged.path, outcome: "content" in staged ? classifyContent(staged.content) : { skipped: staged.skipped } };
-    }
+    for (const staged of stagedFiles(root, maxBytes)) yield stagedCandidate(staged);
     return;
   }
   const files = (options.all === true ? null : gitTrackedFiles(root)) ?? listFiles(root, root, { includeSpecial: true });

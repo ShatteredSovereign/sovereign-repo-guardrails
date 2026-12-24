@@ -67,11 +67,15 @@ type Resolver = (specifier: string) => string | undefined;
  * `const { a } = ns`. A use that cannot be narrowed (passed on, spread, a computed key, `typeof ns`)
  * counts every export.
  *
- * @param ts - The TypeScript compiler API.
- * @param file - POSIX path of the file, used to choose the parser mode.
- * @param text - The file's contents.
- * @param resolve - Resolves this file's relative specifiers.
- * @param commandCalls - Names of calls that register an editor command; their first string argument is recorded.
+ * @param input - Compiler API, file path/text, specifier resolver, and command-registration names.
  */
-export declare function extractFacts(ts: TypeScriptApi, file: string, text: string, resolve: Resolver, commandCalls: ReadonlySet<string>): FileFacts;
+export interface ExtractFactsInput {
+    readonly ts: TypeScriptApi;
+    readonly filePath: string;
+    readonly text: string;
+    readonly resolve: Resolver;
+    readonly commandCalls: ReadonlySet<string>;
+}
+/** Extract exports, references, and re-exports from a single TypeScript/JavaScript source file. */
+export declare function extractFacts({ ts, filePath: file, text, resolve, commandCalls }: ExtractFactsInput): FileFacts;
 export {};

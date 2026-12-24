@@ -9,9 +9,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { run, USAGE } from "../src/cli.js";
+import { run, USAGE } from "../src/runner.js";
 import { ExitCode } from "../src/types.js";
-import { ISSUES_URL, processTerminalFacts, REPOSITORY_URL, showStarLinks, STAR_LINKS_FEEDBACK, STAR_LINKS_HELP, type TerminalFacts } from "../src/cliStarLinks.js";
+import { ISSUES_URL, processTerminalFacts, REPOSITORY_URL, showStarLinks, STAR_LINKS_FEEDBACK, STAR_LINKS_HELP, type TerminalFacts } from "../src/starLinks.js";
 import { feedbackUsage, runFeedback } from "../src/feedbackCli.js";
 import type { FeedbackIo, FeedbackRuntime } from "../src/feedbackCli.js";
 import { feedbackMain } from "../src/feedbackSystem.js";
@@ -202,7 +202,7 @@ describe("feedbackMain decides from the process streams", () => {
     Object.assign(process.env, env);
     try {
       const proc = { stdin, stdout: out, stderr: err, platform: "linux", spawn: () => { throw new Error("no spawn"); } } as unknown as FeedbackProcess;
-      await feedbackMain(argv, { name: "sovereign-repo-guardrails", version: "0.3.0" }, "npx sovereign-repo-guardrails", undefined, proc);
+      await feedbackMain(argv, { pkg: { name: "sovereign-repo-guardrails", version: "0.3.0" }, command: "npx sovereign-repo-guardrails" }, proc);
     } finally {
       for (const [n, v] of saved) {
         if (v === undefined) Reflect.deleteProperty(process.env, n);

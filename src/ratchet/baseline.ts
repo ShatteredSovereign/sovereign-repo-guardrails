@@ -49,24 +49,29 @@ export function compareToBaseline(baseline: Counts, current: Counts): Comparison
  * @returns The counts, or `null` when the file does not exist.
  * @throws {Error} When the file exists but is not a valid baseline.
  */
-export function readBaseline(file: string): Counts | null {
-  let text: string;
+function readTextIfPresent(file: string): string | null {
   try {
-    text = readFileSync(file, "utf8");
+    return readFileSync(file, "utf8");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;
   }
+}
+
+function requireNonNegativeInt(record: Record<string, unknown>, rule: Rule, file: string): number {
+  const value = record[rule];
+  if (typeof value === "number" && Number.isInteger(value) && value >= 0) return value;
+  throw new Error(`Baseline ${file} is invalid: "${rule}" must be a non-negative integer.`);
+}
+
+/** Read and validate a ratchet baseline JSON file, returning `null` if absent. */
+export function readBaseline(file: string): Counts | null {
+  const text = readTextIfPresent(file);
+  if (text === null) return null;
   const parsed: unknown = JSON.parse(text);
   const record = typeof parsed === "object" && parsed !== null ? (parsed as Record<string, unknown>) : {};
   const counts = {} as Counts;
-  for (const rule of RULES) {
-    const value = record[rule];
-    if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
-      throw new Error(`Baseline ${file} is invalid: "${rule}" must be a non-negative integer.`);
-    }
-    counts[rule] = value;
-  }
+  for (const rule of RULES) counts[rule] = requireNonNegativeInt(record, rule, file);
   return counts;
 }
 

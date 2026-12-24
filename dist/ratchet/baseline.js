@@ -29,26 +29,32 @@ export function compareToBaseline(baseline, current) {
  * @returns The counts, or `null` when the file does not exist.
  * @throws {Error} When the file exists but is not a valid baseline.
  */
-export function readBaseline(file) {
-    let text;
+function readTextIfPresent(file) {
     try {
-        text = readFileSync(file, "utf8");
+        return readFileSync(file, "utf8");
     }
     catch (error) {
         if (error.code === "ENOENT")
             return null;
         throw error;
     }
+}
+function requireNonNegativeInt(record, rule, file) {
+    const value = record[rule];
+    if (typeof value === "number" && Number.isInteger(value) && value >= 0)
+        return value;
+    throw new Error(`Baseline ${file} is invalid: "${rule}" must be a non-negative integer.`);
+}
+/** Read and validate a ratchet baseline JSON file, returning `null` if absent. */
+export function readBaseline(file) {
+    const text = readTextIfPresent(file);
+    if (text === null)
+        return null;
     const parsed = JSON.parse(text);
     const record = typeof parsed === "object" && parsed !== null ? parsed : {};
     const counts = {};
-    for (const rule of RULES) {
-        const value = record[rule];
-        if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
-            throw new Error(`Baseline ${file} is invalid: "${rule}" must be a non-negative integer.`);
-        }
-        counts[rule] = value;
-    }
+    for (const rule of RULES)
+        counts[rule] = requireNonNegativeInt(record, rule, file);
     return counts;
 }
 /** Write counts as a baseline file. */

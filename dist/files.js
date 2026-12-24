@@ -33,29 +33,38 @@ function isListed(entry, options) {
  * @param dir - The directory to walk (absolute, or relative to the working directory).
  * @param options - Skip and filter rules.
  */
-export function listFiles(root, dir, options = {}) {
+const GIT_LS_TIMEOUT_MS = 60_000;
+function matchesExtension(name, extensions) {
+    return extensions === undefined || extensions.has(path.extname(name));
+}
+function readDirEntries(dir) {
+    try {
+        return readdirSync(dir, { withFileTypes: true });
+    }
+    catch {
+        return []; // Unreadable or missing directories are skipped by design.
+    }
+}
+function shouldRecordEntry(entry, options) {
+    return isListed(entry, options) && matchesExtension(entry.name, options.extensions);
+}
+function walkDir(root, current, options, found) {
     const skipDirs = options.skipDirs ?? DEFAULT_SKIP_DIRS;
+    for (const entry of readDirEntries(current)) {
+        const full = path.join(current, entry.name);
+        if (entry.isDirectory()) {
+            if (!skipDirs.has(entry.name))
+                walkDir(root, full, options, found);
+        }
+        else if (shouldRecordEntry(entry, options)) {
+            found.push(toPosix(path.relative(root, full)));
+        }
+    }
+}
+/** Recursively list files under `dir` as sorted POSIX paths relative to `root`, never following symlinks. */
+export function listFiles(root, dir, options = {}) {
     const found = [];
-    const walk = (current) => {
-        let entries;
-        try {
-            entries = readdirSync(current, { withFileTypes: true });
-        }
-        catch {
-            return; // Unreadable or missing directories are skipped by design.
-        }
-        for (const entry of entries) {
-            const full = path.join(current, entry.name);
-            if (entry.isDirectory()) {
-                if (!skipDirs.has(entry.name))
-                    walk(full);
-            }
-            else if (isListed(entry, options) && (!options.extensions || options.extensions.has(path.extname(entry.name)))) {
-                found.push(toPosix(path.relative(root, full)));
-            }
-        }
-    };
-    walk(dir);
+    walkDir(root, dir, options, found);
     return found.sort();
 }
 /**
@@ -69,6 +78,7 @@ export function gitTrackedFiles(root) {
             cwd: root,
             encoding: "utf8",
             maxBuffer: 256 * 1024 * 1024,
+            timeout: GIT_LS_TIMEOUT_MS,
             stdio: ["ignore", "pipe", "ignore"],
         });
         return stdout.split("\0").filter((entry) => entry !== "");

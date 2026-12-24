@@ -60,6 +60,10 @@ export interface NpmRunnerOptions {
     command?: string;
     /** Arguments placed before `audit`. Default: none when `command` is given, else those of {@link npmInvocation}. */
     prefixArgs?: readonly string[];
+    /** Command interpreter on Windows (e.g. ComSpec). Default: `cmd.exe`. */
+    comspec?: string;
+    /** Maximum milliseconds to wait for `npm audit`. Default: 60000. */
+    timeoutMs?: number;
 }
 /** A program and the arguments that put it in front of `npm`. */
 export interface NpmInvocation {

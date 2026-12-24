@@ -93,12 +93,12 @@ describe("ReDoS: every line pattern stays linear on hostile input", () => {
   it.each(LINE_PATTERNS.map((entry, index): [number, string, RegExp] => [index, entry.kind, entry.pattern]))(
     "line pattern %i (%s)",
     async (_index, _kind, pattern) => {
-      await expectWithinBudget(pattern);
+      await expect(expectWithinBudget(pattern)).resolves.toBeUndefined();
     },
   );
 
   it.each(PROVIDER_KEY_SHAPES.map((shape): [string] => [shape]))("provider shape %s on its own", async (shape) => {
-    await expectWithinBudget(new RegExp(`(?<![A-Za-z0-9])(?:${shape})`, "g"));
+    await expect(expectWithinBudget(new RegExp(`(?<![A-Za-z0-9])(?:${shape})`, "g"))).resolves.toBeUndefined();
   });
 
   it("the harness fails a catastrophic pattern instead of hanging", async () => {

@@ -43,4 +43,4 @@ export declare function showStarLinks(facts: TerminalFacts): boolean;
  * @param argv - Arguments after the program name.
  * @returns Facts read from this process.
  */
-export declare function processTerminalFacts(argv: readonly string[]): TerminalFacts;
+export declare function processTerminalFacts(argv: readonly string[], env?: Readonly<Record<string, string | undefined>>): TerminalFacts;

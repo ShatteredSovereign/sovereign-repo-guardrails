@@ -29,7 +29,7 @@ export interface ScanOptions {
     /** Skip files larger than this many bytes. Default: 5,000,000. */
     maxFileBytes?: number;
 }
-/** The result of a scan. */
+/** Aggregated findings and file-skip accounting returned by {@link scanSecrets}. */
 export interface ScanResult {
     /** Findings, in file and line order. */
     findings: SecretFinding[];
@@ -40,6 +40,15 @@ export interface ScanResult {
     /** How many files were skipped for each reason; the counts add up to `filesSkipped`. */
     skippedByReason: Record<SkipReason, number>;
 }
+/** A line carrying this marker is never reported. Use it for test fixtures and documentation. */
+export declare const ALLOW_MARKER = "guardrails:allow";
+/**
+ * True when the line at `index` is waived by an inline marker or a reasoned waiver on the line above.
+ *
+ * @param lines - The file's lines.
+ * @param index - 0-based index of the line to check.
+ */
+export declare function isWaived(lines: readonly string[], index: number): boolean;
 /**
  * Scan one file's text. Pure: no file access.
  *

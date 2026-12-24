@@ -35,12 +35,16 @@ export function boundNames(ts: TypeScriptApi, name: BindingName): Identifier[] {
   return name.elements.flatMap((element) => (ts.isOmittedExpression(element) ? [] : boundNames(ts, element.name)));
 }
 
+function opensStatementBlock(ts: TypeScriptApi, node: Node): boolean {
+  return ts.isBlock(node) || ts.isCaseBlock(node) || ts.isForStatement(node) || ts.isForInStatement(node) || ts.isForOfStatement(node) || ts.isCatchClause(node);
+}
+
+function opensTypeBlock(ts: TypeScriptApi, node: Node): boolean {
+  return ts.isClassLike(node) || ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) || ts.isEnumDeclaration(node) || ts.isConditionalTypeNode(node) || ts.isMappedTypeNode(node);
+}
+
 function opensBlock(ts: TypeScriptApi, node: Node): boolean {
-  return (
-    ts.isBlock(node) || ts.isCaseBlock(node) || ts.isForStatement(node) || ts.isForInStatement(node) || ts.isForOfStatement(node) ||
-    ts.isCatchClause(node) || ts.isClassLike(node) || ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) ||
-    ts.isEnumDeclaration(node) || ts.isConditionalTypeNode(node) || ts.isMappedTypeNode(node)
-  );
+  return opensStatementBlock(ts, node) || opensTypeBlock(ts, node);
 }
 
 /** The kind of scope `node` opens (the file itself is the root scope and is never asked about), or `undefined` when it opens none. */
@@ -67,15 +71,26 @@ function importDeclarations(ts: TypeScriptApi, node: Node): Declaration[] {
 }
 
 /** Functions, classes, interfaces, type aliases, enums and namespaces. A function or class expression binds its own name inside itself. */
+function namedValueShape(ts: TypeScriptApi, node: Node): readonly [Placement, "value" | "both"] | undefined {
+  if (ts.isFunctionDeclaration(node)) return ["outer", "value"];
+  if (ts.isFunctionExpression(node)) return ["inner", "value"];
+  if (ts.isClassExpression(node)) return ["inner", "both"];
+  return undefined;
+}
+
+function namedDeclarationShape(ts: TypeScriptApi, node: Node): readonly [Placement, "value" | "type" | "both"] | undefined {
+  const val = namedValueShape(ts, node);
+  if (val !== undefined) return val;
+  if (ts.isClassDeclaration(node) || ts.isEnumDeclaration(node) || ts.isModuleDeclaration(node)) return ["outer", "both"];
+  if (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) return ["outer", "type"];
+  return undefined;
+}
+
 function namedDeclarations(ts: TypeScriptApi, node: Node & { name?: Node }): Declaration[] {
   const name = node.name;
   if (!name || !ts.isIdentifier(name)) return [];
-  if (ts.isFunctionDeclaration(node)) return [declare(name, "outer", "value")];
-  if (ts.isFunctionExpression(node)) return [declare(name, "inner", "value")];
-  if (ts.isClassDeclaration(node) || ts.isEnumDeclaration(node) || ts.isModuleDeclaration(node)) return [declare(name, "outer", "both")];
-  if (ts.isClassExpression(node)) return [declare(name, "inner", "both")];
-  if (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) return [declare(name, "outer", "type")];
-  return [];
+  const shape = namedDeclarationShape(ts, node);
+  return shape === undefined ? [] : [declare(name, shape[0], shape[1])];
 }
 
 /** The names `node` itself declares (not those of its children). */

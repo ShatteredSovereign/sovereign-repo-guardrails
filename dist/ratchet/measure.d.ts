@@ -53,12 +53,5 @@ export interface ProjectOptions extends MeasureOptions {
      */
     longFunctionDirs?: readonly string[];
 }
-/**
- * Measure every TypeScript and JavaScript file under the source directories.
- *
- * @param root - The project root.
- * @param options - Source directories and thresholds.
- * @throws {Error} When TypeScript is not installed (see {@link loadTypeScript}), or a source
- *   directory is missing, outside the root or empty (see {@link resolveSourceDirs}).
- */
+/** Measure every TypeScript and JavaScript file under the configured source directories. */
 export declare function measureProject(root: string, options?: ProjectOptions): SmellReport;

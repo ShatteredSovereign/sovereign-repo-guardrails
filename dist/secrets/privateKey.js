@@ -40,6 +40,18 @@ function skipBackslashes(text, from) {
  * JSON encoding produces) by real ones. A hand-written scan, not a regular expression, so a
  * long run of backslashes costs one pass.
  */
+function consumeEscapedBreak(text, index) {
+    const afterSlashes = skipBackslashes(text, index);
+    const letter = text[afterSlashes];
+    if (letter === "n")
+        return { chunk: "\n", next: afterSlashes + 1 };
+    if (letter !== "r")
+        return { chunk: text.slice(index, afterSlashes), next: afterSlashes };
+    const afterReturn = afterSlashes + 1;
+    const afterSecond = skipBackslashes(text, afterReturn);
+    const pair = afterSecond > afterReturn && text[afterSecond] === "n";
+    return { chunk: "\n", next: pair ? afterSecond + 1 : afterReturn };
+}
 function unescapeLineBreaks(text) {
     const parts = [];
     let index = 0;
@@ -49,23 +61,9 @@ function unescapeLineBreaks(text) {
             index += 1;
             continue;
         }
-        const afterSlashes = skipBackslashes(text, index);
-        const letter = text[afterSlashes];
-        if (letter === "n") {
-            parts.push("\n");
-            index = afterSlashes + 1;
-        }
-        else if (letter === "r") {
-            const afterReturn = afterSlashes + 1;
-            const afterSecond = skipBackslashes(text, afterReturn);
-            const pair = afterSecond > afterReturn && text[afterSecond] === "n";
-            parts.push("\n");
-            index = pair ? afterSecond + 1 : afterReturn;
-        }
-        else {
-            parts.push(text.slice(index, afterSlashes));
-            index = afterSlashes;
-        }
+        const step = consumeEscapedBreak(text, index);
+        parts.push(step.chunk);
+        index = step.next;
     }
     return parts.join("");
 }
