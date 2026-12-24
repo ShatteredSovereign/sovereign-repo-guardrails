@@ -4,11 +4,10 @@
  * @packageDocumentation
  */
 
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { CallExpression, Node, SourceFile } from "typescript";
 import { listFiles, toPosix } from "../files.js";
-import { isUnder, requireSourceFiles, resolveSourceDirs } from "../sourceDirs.js";
+import { isUnder, readSourceFile, reconcileTrackedSourceFiles, requireSourceFiles, resolveSourceDirs } from "../sourceDirs.js";
 import { loadTypeScript } from "../typescript.js";
 import type { TypeScriptApi } from "../typescript.js";
 
@@ -27,6 +26,10 @@ export interface SmellReport {
   totals: Counts;
   /** Counts per file, only for files with at least one smell. */
   files: Record<string, Counts>;
+  /** Number of source files measured. */
+  filesChecked: number;
+  /** Authoritative number of candidate source files expected. */
+  filesExpected: number;
 }
 
 /** Options for measuring. */
@@ -198,13 +201,16 @@ function assertLongDirsCovered(longDirs: readonly string[] | undefined, files: r
 /** Measure every TypeScript and JavaScript file under the configured source directories. */
 export function measureProject(root: string, options: ProjectOptions = {}): SmellReport {
   const ts = loadTypeScript([root]);
-  const report: SmellReport = { totals: emptyCounts(), files: {} };
+  const srcDirs = resolveSourceDirs(root, options.srcDirs, ["src"]);
   const longDirs = options.longFunctionDirs === undefined ? undefined : resolveSourceDirs(root, options.longFunctionDirs, []);
-  const files = collectMeasuredFiles(root, resolveSourceDirs(root, options.srcDirs, ["src"]));
+  const files = collectMeasuredFiles(root, srcDirs);
+  const filesExpected = reconcileTrackedSourceFiles(root, files, srcDirs, MEASURED_EXTENSIONS);
+  const report: SmellReport = { totals: emptyCounts(), files: {}, filesChecked: 0, filesExpected };
   for (const file of files) {
     const countLongFunctions = longDirs === undefined || longDirs.some((dir) => isUnder(dir, toPosix(file)));
-    const counts = measureText(ts, file, readFileSync(path.join(root, file), "utf8"), { ...options, countLongFunctions });
+    const counts = measureText(ts, file, readSourceFile(root, file), { ...options, countLongFunctions });
     recordFileCounts(report, file, counts);
+    report.filesChecked += 1;
   }
   assertLongDirsCovered(longDirs, files);
   return report;

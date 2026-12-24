@@ -39,6 +39,17 @@ export interface ScanOptions {
   maxFileBytes?: number;
 }
 
+/** Skip reasons that leave a secret scan incomplete and fail closed. */
+export type IncompleteSkipReason = "unreadable" | "too-large";
+
+/** A candidate file that could not be scanned, leaving the secret scan incomplete. */
+export interface IncompleteFile {
+  /** Path relative to the scan root, with forward slashes. */
+  file: string;
+  /** Why the file could not be scanned. */
+  reason: IncompleteSkipReason;
+}
+
 /** Aggregated findings and file-skip accounting returned by {@link scanSecrets}. */
 export interface ScanResult {
   /** Findings, in file and line order. */
@@ -49,6 +60,19 @@ export interface ScanResult {
   filesSkipped: number;
   /** How many files were skipped for each reason; the counts add up to `filesSkipped`. */
   skippedByReason: Record<SkipReason, number>;
+  /** Candidate files skipped as `unreadable` or `too-large`. */
+  incompleteFiles?: readonly IncompleteFile[];
+  /** True when every scannable candidate file was checked (no `unreadable` or `too-large` skips). */
+  complete?: boolean;
+}
+
+function isIncompleteReason(reason: SkipReason): reason is IncompleteSkipReason {
+  return reason === "unreadable" || reason === "too-large";
+}
+
+/** True when any candidate file was skipped as `unreadable` or `too-large`. */
+export function isScanIncomplete(result: ScanResult): boolean {
+  return result.skippedByReason.unreadable > 0 || result.skippedByReason["too-large"] > 0;
 }
 
 const DEFAULT_MAX_FILE_BYTES = 5_000_000;
@@ -222,20 +246,22 @@ function* candidates(root: string, options: ScanOptions, maxBytes: number): Gene
  * @param options - Scan options.
  * @throws {Error} When `staged` is combined with `all`, or `root` is not in a git work tree.
  */
-export function scanSecrets(root: string, options: ScanOptions = {}): ScanResult {
+export function scanSecrets(root: string, options: ScanOptions = {}): ScanResult & { incompleteFiles: readonly IncompleteFile[]; complete: boolean } {
   if (options.staged === true && options.all === true) throw new Error("--staged and --all cannot be combined: staged scans only what is about to be committed.");
   const maxBytes = options.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES;
   const findings: SecretFinding[] = [];
+  const incompleteFiles: IncompleteFile[] = [];
   const skippedByReason = Object.fromEntries(SKIP_REASONS.map((reason) => [reason, 0])) as Record<SkipReason, number>;
   let filesScanned = 0;
   for (const { file, outcome } of candidates(root, options, maxBytes)) {
     if ("skipped" in outcome) {
       skippedByReason[outcome.skipped] += 1;
+      if (isIncompleteReason(outcome.skipped)) incompleteFiles.push({ file, reason: outcome.skipped });
       continue;
     }
     filesScanned += 1;
     findings.push(...scanText(file, outcome.text));
   }
   const filesSkipped = SKIP_REASONS.reduce((total, reason) => total + skippedByReason[reason], 0);
-  return { findings, filesScanned, filesSkipped, skippedByReason };
+  return { findings, filesScanned, filesSkipped, skippedByReason, incompleteFiles, complete: incompleteFiles.length === 0 };
 }

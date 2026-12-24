@@ -16,14 +16,34 @@ interface ListOptions {
      */
     includeSpecial?: boolean;
 }
+/** Options for {@link gitTrackedFiles}. */
+export interface GitTrackedFilesOptions {
+    /** Maximum stdout buffer in bytes for `git ls-files -z`. Default: 256 MiB. */
+    maxBuffer?: number;
+    /** Timeout in milliseconds for `git ls-files -z`. Default: 60,000. */
+    timeoutMs?: number;
+    /** Injected git command runner, for deterministic testing of git errors. */
+    exec?: (args: readonly string[], options: {
+        cwd: string;
+        maxBuffer: number;
+        timeout: number;
+    }) => string;
+}
 /** Convert a path to forward slashes, so output is the same on every platform. */
 export declare function toPosix(file: string): string;
-/** Recursively list files under `dir` as sorted POSIX paths relative to `root`, never following symlinks. */
+/** True when any directory segment of a POSIX relative path is in `skipDirs`. */
+export declare function isInSkippedDir(posixPath: string, skipDirs?: ReadonlySet<string>): boolean;
+/**
+ * Recursively list files under `dir` as sorted POSIX paths relative to `root`, never
+ * following symlinks. Throws if `dir` or any walked subdirectory cannot be read.
+ */
 export declare function listFiles(root: string, dir: string, options?: ListOptions): string[];
 /**
  * List the files tracked by git in `root`, as POSIX paths relative to it.
  *
- * @returns The paths, or `null` when `root` is not a git work tree or git is not available.
+ * Returns `null` only when `root` is genuinely outside a git work tree. Inside a
+ * git repository, any `git ls-files` failure (such as `ENOBUFS`, timeout, missing
+ * `git`, or a corrupt index) throws instead of falling back silently.
  */
-export declare function gitTrackedFiles(root: string): string[] | null;
+export declare function gitTrackedFiles(root: string, options?: GitTrackedFilesOptions): string[] | null;
 export {};

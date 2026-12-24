@@ -6,9 +6,9 @@
  *
  * @packageDocumentation
  */
-import { realpathSync, statSync } from "node:fs";
+import { readFileSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
-import { toPosix } from "./files.js";
+import { gitTrackedFiles, isInSkippedDir, toPosix } from "./files.js";
 /** Throws when `target` is not an existing directory. */
 function requireDirectory(requested, target) {
     const stat = statSync(target, { throwIfNoEntry: false });
@@ -58,4 +58,40 @@ export function isUnder(dir, file) {
 export function requireSourceFiles(dir, count) {
     if (count === 0)
         throw new Error(`No TypeScript or JavaScript files found under source directory: ${dir === "" ? "." : dir}`);
+}
+function isTrackedCandidate(file, dirs, extensions) {
+    return (!file.endsWith(".d.ts") &&
+        extensions.has(path.extname(file)) &&
+        !isInSkippedDir(file) &&
+        dirs.some((dir) => isUnder(dir, file)));
+}
+/**
+ * Reconcile walked source files against `git ls-files` when inside a git repository.
+ *
+ * Throws if any tracked source file matching `dirs` and `extensions` (outside
+ * default skipped directories and `.d.ts` declarations) is missing from `walked`.
+ * Returns the authoritative candidate file count.
+ */
+export function reconcileTrackedSourceFiles(root, walked, dirs, extensions) {
+    const tracked = gitTrackedFiles(root);
+    if (tracked === null)
+        return walked.length;
+    const expected = tracked.filter((file) => isTrackedCandidate(file, dirs, extensions));
+    const walkedSet = new Set(walked);
+    const missing = expected.filter((file) => !walkedSet.has(file));
+    if (missing.length > 0) {
+        const preview = missing.slice(0, 10).join(", ");
+        const suffix = missing.length > 10 ? `, and ${String(missing.length - 10)} more` : "";
+        throw new Error(`Incomplete source file scan: checked ${String(walked.length)} of ${String(expected.length)} tracked source files; ${String(missing.length)} missing (${preview}${suffix}).`);
+    }
+    return Math.max(walked.length, expected.length);
+}
+/** Read one source file as UTF-8, failing closed with a clear message on any read error. */
+export function readSourceFile(root, file) {
+    try {
+        return readFileSync(path.join(root, file), "utf8");
+    }
+    catch (error) {
+        throw new Error(`Could not read source file ${file}: ${error.message}`, { cause: error });
+    }
 }

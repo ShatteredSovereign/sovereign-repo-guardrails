@@ -19,8 +19,8 @@ import { formatSarif, ratchetToSarif, secretsToSarif } from "./sarif.js";
 import type { Counts } from "./ratchet/measure.js";
 import { processTerminalFacts, showStarLinks, STAR_LINKS_HELP, type TerminalFacts } from "./starLinks.js";
 import { SKIP_REASONS } from "./secrets/read.js";
-import { scanSecrets } from "./secrets/scan.js";
-import type { ScanResult } from "./secrets/scan.js";
+import { isScanIncomplete, scanSecrets } from "./secrets/scan.js";
+import type { IncompleteFile, ScanResult } from "./secrets/scan.js";
 import { ExitCode } from "./types.js";
 import type { ExitCodeValue, Output } from "./types.js";
 
@@ -134,22 +134,47 @@ interface CommandContext {
   readonly format: Format;
 }
 
-function printSecretsText(result: ScanResult, io: Output): void {
-  for (const finding of result.findings) io.out(`${finding.file}:${String(finding.line)}  ${finding.kind}\n`);
-  io.out(`${plural(result.findings.length, "finding")} in ${plural(result.filesScanned, "file")} scanned (${skipSummary(result)}).\n`);
+function incompleteBreakdown(result: ScanResult): string {
+  const parts: string[] = [];
+  if (result.skippedByReason.unreadable > 0) parts.push(`${String(result.skippedByReason.unreadable)} unreadable`);
+  if (result.skippedByReason["too-large"] > 0) parts.push(`${String(result.skippedByReason["too-large"])} too-large`);
+  return parts.join(", ");
 }
 
-function runSecrets({ root, flags, io, format }: CommandContext): ExitCodeValue {
-  const result = scanSecrets(root, { all: flags.all === true, staged: flags.staged === true });
-  if (format === "sarif") {
-    const args = ["secrets", ...(flags.all === true ? ["--all"] : []), ...(flags.staged === true ? ["--staged"] : [])];
-    io.out(formatSarif(secretsToSarif(result, { root, args, ...sarifBase(flags) })));
-  } else if (format === "json") {
-    io.out(`${JSON.stringify(result, null, 2)}\n`);
-  } else {
-    printSecretsText(result, io);
-  }
+function printIncompleteScan(result: ScanResult & { incompleteFiles: readonly IncompleteFile[] }, write: (text: string) => void): void {
+  const incomplete = result.incompleteFiles;
+  const count = result.skippedByReason.unreadable + result.skippedByReason["too-large"];
+  write(`INCOMPLETE SCAN: ${plural(count, "candidate file")} could not be scanned (${incompleteBreakdown(result)}):\n`);
+  for (const item of incomplete) write(`  ${item.reason}  ${item.file}\n`);
+}
+
+function printSecretsText(result: ScanResult & { incompleteFiles: readonly IncompleteFile[] }, io: Output): void {
+  for (const finding of result.findings) io.out(`${finding.file}:${String(finding.line)}  ${finding.kind}\n`);
+  io.out(`${plural(result.findings.length, "finding")} in ${plural(result.filesScanned, "file")} scanned (${skipSummary(result)}).\n`);
+  if (isScanIncomplete(result)) printIncompleteScan(result, io.out);
+}
+
+function printSecretsSarif(
+  result: ScanResult & { incompleteFiles: readonly IncompleteFile[] },
+  { root, flags, io }: CommandContext,
+): void {
+  const args = ["secrets", ...(flags.all === true ? ["--all"] : []), ...(flags.staged === true ? ["--staged"] : [])];
+  io.out(formatSarif(secretsToSarif(result, { root, args, ...sarifBase(flags) })));
+  if (isScanIncomplete(result)) printIncompleteScan(result, io.err);
+}
+
+function secretsExitCode(result: ScanResult): ExitCodeValue {
+  if (isScanIncomplete(result)) return ExitCode.Failure;
   return result.findings.length > 0 ? ExitCode.Findings : ExitCode.Ok;
+}
+
+function runSecrets(ctx: CommandContext): ExitCodeValue {
+  const { root, flags, io, format } = ctx;
+  const result = scanSecrets(root, { all: flags.all === true, staged: flags.staged === true });
+  if (format === "sarif") printSecretsSarif(result, ctx);
+  else if (format === "json") io.out(`${JSON.stringify(result, null, 2)}\n`);
+  else printSecretsText(result, io);
+  return secretsExitCode(result);
 }
 
 /** The command-registering calls to look for: `--command-call` values, none with `--no-command-calls`, else the default. */
@@ -216,7 +241,14 @@ function runAudit({ root, flags, io, dependencies, format }: CommandContext): Ex
   return auditExitCode(entries, failOn);
 }
 
-function printRatchet(totals: Counts, comparison: Comparison, io: Output): void {
+interface RatchetSummary {
+  totals: Counts;
+  comparison: Comparison;
+  filesChecked: number;
+  filesExpected: number;
+}
+
+function printRatchet({ totals, comparison, filesChecked, filesExpected }: RatchetSummary, io: Output): void {
   for (const rule of RULES) io.out(`${rule}: ${String(totals[rule])}\n`);
   for (const { rule, baseline, current } of comparison.regressions) {
     io.out(`REGRESSION ${rule}: ${String(baseline)} -> ${String(current)}\n`);
@@ -224,6 +256,7 @@ function printRatchet(totals: Counts, comparison: Comparison, io: Output): void 
   for (const { rule, baseline, current } of comparison.improvements) {
     io.out(`improved ${rule}: ${String(baseline)} -> ${String(current)}\n`);
   }
+  io.out(`Checked ${String(filesChecked)} of ${String(filesExpected)} source ${filesExpected === 1 ? "file" : "files"}.\n`);
 }
 
 /** Parse `--max-function-lines`; `undefined` when absent, `null` when invalid. */
@@ -235,15 +268,20 @@ function parseMaxLines(raw: string | undefined): number | undefined | null {
 
 /** Write a ratchet report in the chosen format. */
 function printRatchetReport(
-  report: { root: string; baselineFile: string; totals: Counts; comparison: Comparison; format: Format; base: { uriBase?: string } },
+  report: RatchetSummary & {
+    root: string;
+    baselineFile: string;
+    format: Format;
+    base: { uriBase?: string };
+  },
   io: Output,
 ): void {
-  const { totals, comparison } = report;
+  const { totals, comparison, filesChecked, filesExpected } = report;
   if (report.format === "sarif") {
     const baselineName = path.relative(report.root, report.baselineFile);
     io.out(formatSarif(ratchetToSarif({ totals, ...comparison, baselineFile: baselineName }, { root: report.root, ...report.base })));
-  } else if (report.format === "json") io.out(`${JSON.stringify({ totals, ...comparison }, null, 2)}\n`);
-  else printRatchet(totals, comparison, io);
+  } else if (report.format === "json") io.out(`${JSON.stringify({ totals, ...comparison, filesChecked, filesExpected }, null, 2)}\n`);
+  else printRatchet(report, io);
 }
 
 function finishRatchet(baselineFile: string, totals: Counts, comparison: Comparison, ctx: CommandContext): ExitCodeValue {
@@ -272,7 +310,16 @@ function runRatchet(ctx: CommandContext): ExitCodeValue {
   const baseline = readBaseline(baselineFile);
   if (baseline === null && flags.update !== true) { io.err(`No baseline at ${baselineFile}. Run with --update to create one.\n`); return ExitCode.Failure; }
   const comparison: Comparison = baseline === null ? { regressions: [], improvements: [] } : compareToBaseline(baseline, report.totals);
-  printRatchetReport({ root, baselineFile, totals: report.totals, comparison, format, base: sarifBase(flags) }, io);
+  printRatchetReport({
+    root,
+    baselineFile,
+    totals: report.totals,
+    comparison,
+    filesChecked: report.filesChecked,
+    filesExpected: report.filesExpected,
+    format,
+    base: sarifBase(flags),
+  }, io);
   return finishRatchet(baselineFile, report.totals, comparison, ctx);
 }
 
