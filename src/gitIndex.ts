@@ -24,10 +24,11 @@ const SYMLINK_MODE = "120000";
 /** By default blobs are read in batches no larger than this many bytes, so a huge commit does not sit in memory at once. */
 const BATCH_BYTES = 64 * 1024 * 1024;
 const MAX_OUTPUT = 256 * 1024 * 1024;
+const GIT_TIMEOUT_MS = 60_000;
 
 /** Run git in `root`; returns standard output, or throws with git's own message. */
 function git(root: string, args: readonly string[], input?: string): Buffer {
-  const result = spawnSync("git", ["-C", root, ...args], { input, maxBuffer: MAX_OUTPUT, stdio: ["pipe", "pipe", "pipe"] });
+  const result = spawnSync("git", ["-C", root, ...args], { input, maxBuffer: MAX_OUTPUT, timeout: GIT_TIMEOUT_MS, stdio: ["pipe", "pipe", "pipe"] });
   if (result.error) throw new Error(`Could not run git: ${result.error.message}`);
   if (result.status !== 0) throw new Error(`git ${args.join(" ")} failed (exit ${String(result.status)}): ${result.stderr.toString("utf8").trim()}`);
   return result.stdout;
@@ -113,22 +114,45 @@ const uniqueShas = (entries: readonly StagedEntry[]): string[] => [...new Set(en
  * @param batchBytes - Most blob bytes held in memory at once; only tests need to change it.
  * @throws {Error} When `root` is not inside a git work tree, or git fails.
  */
-export function* stagedFiles(root: string, maxBytes: number, batchBytes = BATCH_BYTES): Generator<StagedFile> {
+function partitionReadable(entries: readonly StagedEntry[]): { readable: StagedEntry[]; skipped: StagedFile[] } {
   const readable: StagedEntry[] = [];
-  for (const entry of stagedEntries(root)) {
+  const skipped: StagedFile[] = [];
+  for (const entry of entries) {
     const reason = unreadableReason(entry);
     if (reason === undefined) readable.push(entry);
-    else yield { path: entry.path, skipped: reason };
+    else skipped.push({ path: entry.path, skipped: reason });
   }
-  const sizes = readable.length === 0 ? new Map<string, number>() : blobSizes(root, uniqueShas(readable));
+  return { readable, skipped };
+}
+
+function sizeSkipReason(size: number | undefined, maxBytes: number): SkipReason | undefined {
+  if (size === undefined) return "unreadable";
+  return size > maxBytes ? "too-large" : undefined;
+}
+
+function partitionBySize(
+  readable: readonly StagedEntry[],
+  sizes: ReadonlyMap<string, number>,
+  maxBytes: number,
+): { reading: StagedEntry[]; skipped: StagedFile[] } {
   const reading: StagedEntry[] = [];
+  const skipped: StagedFile[] = [];
   for (const entry of readable) {
-    const size = sizes.get(entry.sha);
-    if (size === undefined) yield { path: entry.path, skipped: "unreadable" };
-    else if (size > maxBytes) yield { path: entry.path, skipped: "too-large" };
-    else reading.push(entry);
+    const reason = sizeSkipReason(sizes.get(entry.sha), maxBytes);
+    if (reason === undefined) reading.push(entry);
+    else skipped.push({ path: entry.path, skipped: reason });
   }
-  for (const group of batches(reading, sizes, batchBytes)) {
+  return { reading, skipped };
+}
+
+/** Yield staged files from the git index in bounded memory batches. */
+export function* stagedFiles(root: string, maxBytes: number, batchBytes = BATCH_BYTES): Generator<StagedFile> {
+  const first = partitionReadable(stagedEntries(root));
+  for (const item of first.skipped) yield item;
+  const sizes = first.readable.length === 0 ? new Map<string, number>() : blobSizes(root, uniqueShas(first.readable));
+  const second = partitionBySize(first.readable, sizes, maxBytes);
+  for (const item of second.skipped) yield item;
+  for (const group of batches(second.reading, sizes, batchBytes)) {
     const blobs = readBlobs(root, uniqueShas(group));
     for (const entry of group) yield { path: entry.path, content: blobs.get(entry.sha) as Buffer };
   }

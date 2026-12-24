@@ -3,10 +3,10 @@
  *
  * @packageDocumentation
  */
-export { run, USAGE } from "./cli.js";
+export { run, USAGE } from "./runner.js";
 export { ExitCode } from "./types.js";
 export { scanSecrets, scanText } from "./secrets/scan.js";
-export { ALLOW_MARKER } from "./secrets/waivers.js";
+export { ALLOW_MARKER } from "./secrets/scan.js";
 export { SKIP_REASONS } from "./secrets/read.js";
 export { analyzeExports, findDeadExports, isTestFile } from "./deadExports/analyze.js";
 export { advisoriesAtOrAbove, auditDependencies, createNpmRunner, npmInvocation, parseAuditOutput, SEVERITIES, } from "./audit/audit.js";

@@ -9,6 +9,7 @@ import path from "node:path";
 import { listFiles } from "../files.js";
 /** Severities reported by npm, from least to most severe. */
 export const SEVERITIES = ["info", "low", "moderate", "high", "critical"];
+const DEFAULT_AUDIT_TIMEOUT_MS = 60_000;
 /**
  * How to start npm on a platform.
  *
@@ -27,12 +28,12 @@ export function npmInvocation(platform, comspec) {
 }
 /** Create a runner that executes `npm audit --json`. */
 export function createNpmRunner(options = {}) {
-    const base = npmInvocation(process.platform, process.env["ComSpec"]);
+    const base = npmInvocation(process.platform, options.comspec);
     const command = options.command ?? base.command;
     const prefixArgs = options.prefixArgs ?? (options.command === undefined ? base.prefixArgs : []);
     return (directory, production) => {
         const args = [...prefixArgs, "audit", "--json", ...(production ? ["--omit=dev"] : [])];
-        const result = spawnSync(command, args, { cwd: directory, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+        const result = spawnSync(command, args, { cwd: directory, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: options.timeoutMs ?? DEFAULT_AUDIT_TIMEOUT_MS });
         return result.error ? { stdout: "", error: result.error.message } : { stdout: result.stdout };
     };
 }

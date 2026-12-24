@@ -54,11 +54,11 @@ export function showStarLinks(facts) {
  * @param argv - Arguments after the program name.
  * @returns Facts read from this process.
  */
-export function processTerminalFacts(argv) {
+export function processTerminalFacts(argv, env = {}) {
     return {
         stdoutIsTty: process.stdout.isTTY === true,
         stdinIsTty: process.stdin.isTTY === true,
-        env: process.env,
+        env,
         argv,
     };
 }

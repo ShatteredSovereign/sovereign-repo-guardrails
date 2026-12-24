@@ -3,12 +3,12 @@
  *
  * @packageDocumentation
  */
-export { run, USAGE } from "./cli.js";
-export type { Dependencies } from "./cli.js";
+export { run, USAGE } from "./runner.js";
+export type { Dependencies } from "./runner.js";
 export { ExitCode } from "./types.js";
 export type { ExitCodeValue, Output } from "./types.js";
 export { scanSecrets, scanText } from "./secrets/scan.js";
-export { ALLOW_MARKER } from "./secrets/waivers.js";
+export { ALLOW_MARKER } from "./secrets/scan.js";
 export type { ScanOptions, ScanResult, SecretFinding } from "./secrets/scan.js";
 export type { SecretKind } from "./secrets/patterns.js";
 export { SKIP_REASONS } from "./secrets/read.js";

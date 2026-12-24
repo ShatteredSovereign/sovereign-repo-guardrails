@@ -70,16 +70,7 @@ export declare const SARIF_VERSION = "2.1.0";
  * @param max - Longest text kept, in UTF-16 units.
  */
 export declare function cleanText(text: string, max?: number): string;
-/**
- * `file` as a percent-encoded URI relative to `root`, or undefined when it is not
- * strictly inside the root. A path with a `..` segment, or an absolute path outside
- * the root, comes back undefined rather than as a traversal. Finding paths use `/`
- * on every system.
- *
- * @param file - A path from a finding or the command line.
- * @param root - The repository root.
- * @param p - Path rules for absolute paths; the host's by default.
- */
+/** Convert a finding path to a root-relative POSIX SARIF URI, or `undefined` if it escapes `root`. */
 export declare function relativeUri(file: string, root: string, p?: PathApi): string | undefined;
 /**
  * A `secrets` scan as a SARIF 2.1.0 log.

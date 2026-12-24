@@ -21,21 +21,7 @@ export type ModuleUse =
  | {
     names: readonly string[];
 };
-/**
- * Skip the wrappers around a value that do not change which value it is: `await`, parentheses,
- * `!`, `as`, `satisfies` and angle-bracket assertions.
- */
+/** Strip transparent TypeScript/JS expression wrappers (parens, await, casts, non-null) around a node. */
 export declare function unwrap(ts: TypeScriptApi, node: Node): Node;
-/**
- * What using `used`, an expression whose value is a module, takes from it.
- *
- * Reading one property (`m.a`, `m["a"]`, a qualified type name `m.A`) or destructuring (`const { a } = m`,
- * `({ a } = m)`) takes those names. Binding it to a plain name makes that name an alias, and returning it makes
- * the function's calls stand for the module. Anything else,
- * such as passing it on, spreading it, returning it, `Object.keys(m)`, a computed key or `typeof m`,
- * takes everything.
- *
- * @param ts - The TypeScript compiler API.
- * @param used - The expression, already stripped of wrappers by {@link unwrap}.
- */
+/** Classify how a module value is consumed at its parent AST node. */
 export declare function describeUse(ts: TypeScriptApi, used: Node): ModuleUse;

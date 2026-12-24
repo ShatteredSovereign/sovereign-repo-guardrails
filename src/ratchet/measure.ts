@@ -171,29 +171,41 @@ const MEASURED_EXTENSIONS: ReadonlySet<string> = new Set([".ts", ".tsx", ".mts",
  * @throws {Error} When TypeScript is not installed (see {@link loadTypeScript}), or a source
  *   directory is missing, outside the root or empty (see {@link resolveSourceDirs}).
  */
+function recordFileCounts(report: SmellReport, file: string, counts: Counts): void {
+  if (RULES.every((rule) => counts[rule] === 0)) return;
+  report.files[toPosix(file)] = counts;
+  for (const rule of RULES) report.totals[rule] += counts[rule];
+}
+
+function collectMeasuredFiles(root: string, dirs: readonly string[]): string[] {
+  const seen = new Set<string>();
+  for (const dir of dirs) {
+    const files = listFiles(root, path.join(root, dir), { extensions: MEASURED_EXTENSIONS }).filter((file) => !file.endsWith(".d.ts"));
+    requireSourceFiles(dir, files.length);
+    for (const file of files) seen.add(file);
+  }
+  return [...seen];
+}
+
+function assertLongDirsCovered(longDirs: readonly string[] | undefined, files: readonly string[]): void {
+  for (const dir of longDirs ?? []) {
+    if (!files.some((file) => isUnder(dir, toPosix(file)))) {
+      throw new Error(`No measured file under long-function directory: ${dir}`);
+    }
+  }
+}
+
+/** Measure every TypeScript and JavaScript file under the configured source directories. */
 export function measureProject(root: string, options: ProjectOptions = {}): SmellReport {
   const ts = loadTypeScript([root]);
   const report: SmellReport = { totals: emptyCounts(), files: {} };
   const longDirs = options.longFunctionDirs === undefined ? undefined : resolveSourceDirs(root, options.longFunctionDirs, []);
-  const seen = new Set<string>();
-  for (const dir of resolveSourceDirs(root, options.srcDirs, ["src"])) {
-    const files = listFiles(root, path.join(root, dir), { extensions: MEASURED_EXTENSIONS }).filter((file) => !file.endsWith(".d.ts"));
-    requireSourceFiles(dir, files.length);
-    for (const file of files) {
-      if (seen.has(file)) continue;
-      seen.add(file);
-      const countLongFunctions = longDirs === undefined || longDirs.some((dir) => isUnder(dir, toPosix(file)));
-      const counts = measureText(ts, file, readFileSync(path.join(root, file), "utf8"), { ...options, countLongFunctions });
-      if (RULES.every((rule) => counts[rule] === 0)) continue;
-      report.files[toPosix(file)] = counts;
-      for (const rule of RULES) report.totals[rule] += counts[rule];
-    }
+  const files = collectMeasuredFiles(root, resolveSourceDirs(root, options.srcDirs, ["src"]));
+  for (const file of files) {
+    const countLongFunctions = longDirs === undefined || longDirs.some((dir) => isUnder(dir, toPosix(file)));
+    const counts = measureText(ts, file, readFileSync(path.join(root, file), "utf8"), { ...options, countLongFunctions });
+    recordFileCounts(report, file, counts);
   }
-  for (const dir of longDirs ?? []) {
-    // The root, "", cannot get here: a root with no measured file already failed for its source directory.
-    if (![...seen].some((file) => isUnder(dir, toPosix(file)))) {
-      throw new Error(`No measured file under long-function directory: ${dir}`);
-    }
-  }
+  assertLongDirsCovered(longDirs, files);
   return report;
 }

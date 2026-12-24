@@ -75,11 +75,11 @@ export function showStarLinks(facts: TerminalFacts): boolean {
  * @param argv - Arguments after the program name.
  * @returns Facts read from this process.
  */
-export function processTerminalFacts(argv: readonly string[]): TerminalFacts {
+export function processTerminalFacts(argv: readonly string[], env: Readonly<Record<string, string | undefined>> = {}): TerminalFacts {
   return {
     stdoutIsTty: (process.stdout.isTTY as boolean | undefined) === true,
     stdinIsTty: (process.stdin.isTTY as boolean | undefined) === true,
-    env: process.env,
+    env,
     argv,
   };
 }

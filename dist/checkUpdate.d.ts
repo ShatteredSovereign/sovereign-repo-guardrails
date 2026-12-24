@@ -69,11 +69,7 @@ interface SemVer {
     readonly patch: string;
     readonly pre: readonly string[];
 }
-/**
- * Parse a semantic version (semver.org 2.0.0), or return undefined when it is not one.
- *
- * @param text - Version string, for example `1.2.3` or `1.2.3-rc.1+build`.
- */
+/** Parse a semantic version (semver.org 2.0.0), or return `undefined` when invalid. */
 export declare function parseSemVer(text: string): SemVer | undefined;
 /**
  * Compare two parsed versions by precedence. Build metadata is ignored, as the semver rules require.
@@ -90,12 +86,7 @@ export interface PackageInfo {
     /** Installed version. */
     readonly version: string;
 }
-/**
- * Ask the npm registry once whether a newer version is published. Never throws.
- *
- * @param pkg - Package name and installed version.
- * @param options - Replaceable HTTP client and time limit.
- */
+/** Query the npm registry once for a newer published version without throwing. */
 export declare function checkForUpdate(pkg: PackageInfo, options?: CheckUpdateOptions): Promise<CheckUpdateResult>;
 /** Human-readable lines for a result. */
 export declare function formatCheckUpdate(result: CheckUpdateResult): {

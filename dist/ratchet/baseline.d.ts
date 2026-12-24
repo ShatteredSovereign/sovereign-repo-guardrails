@@ -27,13 +27,7 @@ export interface Comparison {
  * @param current - The measured counts.
  */
 export declare function compareToBaseline(baseline: Counts, current: Counts): Comparison;
-/**
- * Read a baseline file.
- *
- * @param file - Path to a JSON file written by {@link writeBaseline}.
- * @returns The counts, or `null` when the file does not exist.
- * @throws {Error} When the file exists but is not a valid baseline.
- */
+/** Read and validate a ratchet baseline JSON file, returning `null` if absent. */
 export declare function readBaseline(file: string): Counts | null;
 /** Write counts as a baseline file. */
 export declare function writeBaseline(file: string, counts: Counts): void;

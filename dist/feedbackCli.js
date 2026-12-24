@@ -7,7 +7,7 @@
  */
 import { parseArgs } from "node:util";
 import { buildFeedbackReport, detectContext, feedbackUrl } from "./feedback.js";
-import { STAR_LINKS_FEEDBACK, STAR_LINKS_HELP } from "./cliStarLinks.js";
+import { STAR_LINKS_FEEDBACK, STAR_LINKS_HELP } from "./starLinks.js";
 /** Exit code: the command did what was asked. */
 export const FEEDBACK_OK = 0;
 /** Exit code: the command could not run, for example because of a bad option. */
@@ -128,6 +128,18 @@ async function askRequired(flags, io, kind) {
     return title === "" || message === "" ? { problem: "A title and a message are both required." } : { value: [title, message] };
 }
 /** Everything the user said, from flags and, when something required is missing, from questions. */
+function optionalFields(flags, extra, errorText) {
+    const pick = (name) => nonEmpty(flags[name]) ?? nonEmpty(extra[name]);
+    const parts = {
+        steps: pick("steps"),
+        expected: pick("expected"),
+        actual: nonEmpty(flags.actual),
+        proposal: pick("proposal"),
+        alternatives: pick("alternatives"),
+        error: errorText,
+    };
+    return Object.fromEntries(Object.entries(parts).filter(([, value]) => value !== undefined));
+}
 async function collect(flags, io, runtime) {
     const kind = await resolveKind(flags, io);
     if ("problem" in kind)
@@ -142,17 +154,7 @@ async function collect(flags, io, runtime) {
     if ("problem" in required)
         return required;
     const extra = guided ? await askOptional(io, kind.value, flags) : {};
-    const pick = (name) => nonEmpty(flags[name]) ?? nonEmpty(extra[name]);
-    const parts = {
-        steps: pick("steps"),
-        expected: pick("expected"),
-        actual: nonEmpty(flags.actual),
-        proposal: pick("proposal"),
-        alternatives: pick("alternatives"),
-        error: error.value,
-    };
-    const optional = Object.fromEntries(Object.entries(parts).filter(([, value]) => value !== undefined));
-    return { value: { kind: kind.value, title: required.value[0], description: required.value[1], ...optional } };
+    return { value: { kind: kind.value, title: required.value[0], description: required.value[1], ...optionalFields(flags, extra, error.value) } };
 }
 /** The text shown to the user: the full redacted report. */
 function preview(report, link) {
@@ -160,8 +162,7 @@ function preview(report, link) {
     return "Draft " + label + " for " + report.owner + "/" + report.repo + " (nothing has been sent):\n\n" +
         "Title: " + report.title + "\n\n" + link.body + "\n";
 }
-/** Offer to create the issue with the gh tool. Returns a message when it did not happen. */
-async function createWithGh(report, link, flags, io, runtime) {
+async function createWithGh({ report, link, flags, io, runtime }) {
     const auth = await runtime.runGh(["auth", "status"]);
     if (auth.code !== 0)
         return "gh is not installed or not signed in (gh auth login), so no issue was created.";
@@ -201,7 +202,7 @@ async function deliver(report, flags, io, runtime) {
         io.out("The link is too long for GitHub, so it carries shortened sections. The text above is complete; paste it into the issue if needed.\n");
     io.out("Review it and submit it from your own GitHub account:\n" + link.url + "\n");
     if (flags.gh === true) {
-        io.out((await createWithGh(report, link, flags, io, runtime)) + "\n");
+        io.out((await createWithGh({ report, link, flags, io, runtime })) + "\n");
     }
     else if (flags["no-open"] !== true) {
         io.out((await runtime.openUrl(link.url)) ? "Opened in your browser.\n" : "Could not open a browser; use the link above.\n");

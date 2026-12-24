@@ -12,7 +12,7 @@ import { findDeadExports } from "./deadExports/analyze.js";
 import { compareToBaseline, readBaseline, writeBaseline } from "./ratchet/baseline.js";
 import { measureProject, RULES } from "./ratchet/measure.js";
 import { formatSarif, ratchetToSarif, secretsToSarif } from "./sarif.js";
-import { processTerminalFacts, showStarLinks, STAR_LINKS_HELP } from "./cliStarLinks.js";
+import { processTerminalFacts, showStarLinks, STAR_LINKS_HELP } from "./starLinks.js";
 import { SKIP_REASONS } from "./secrets/read.js";
 import { scanSecrets } from "./secrets/scan.js";
 import { ExitCode } from "./types.js";
@@ -99,7 +99,12 @@ function skipSummary(result) {
     const parts = SKIP_REASONS.filter((reason) => result.skippedByReason[reason] > 0).map((reason) => `${String(result.skippedByReason[reason])} ${reason}`);
     return parts.length === 0 ? "0 skipped" : `${String(result.filesSkipped)} skipped: ${parts.join(", ")}`;
 }
-function runSecrets(root, flags, io, _dependencies, format) {
+function printSecretsText(result, io) {
+    for (const finding of result.findings)
+        io.out(`${finding.file}:${String(finding.line)}  ${finding.kind}\n`);
+    io.out(`${plural(result.findings.length, "finding")} in ${plural(result.filesScanned, "file")} scanned (${skipSummary(result)}).\n`);
+}
+function runSecrets({ root, flags, io, format }) {
     const result = scanSecrets(root, { all: flags.all === true, staged: flags.staged === true });
     if (format === "sarif") {
         const args = ["secrets", ...(flags.all === true ? ["--all"] : []), ...(flags.staged === true ? ["--staged"] : [])];
@@ -109,9 +114,7 @@ function runSecrets(root, flags, io, _dependencies, format) {
         io.out(`${JSON.stringify(result, null, 2)}\n`);
     }
     else {
-        for (const finding of result.findings)
-            io.out(`${finding.file}:${String(finding.line)}  ${finding.kind}\n`);
-        io.out(`${plural(result.findings.length, "finding")} in ${plural(result.filesScanned, "file")} scanned (${skipSummary(result)}).\n`);
+        printSecretsText(result, io);
     }
     return result.findings.length > 0 ? ExitCode.Findings : ExitCode.Ok;
 }
@@ -134,7 +137,7 @@ function printDeadExports(dead, io) {
         io.out(`${item.file}:${String(item.line)}  ${item.name}\n`);
     io.out(`${plural(commandOnly.length, "command-only export")}.\n`);
 }
-function runDeadExports(root, flags, io, _dependencies, format) {
+function runDeadExports({ root, flags, io, format }) {
     const dead = findDeadExports(root, {
         ...(flags.src ? { srcDirs: flags.src } : {}),
         ...(flags.entry ? { entryPoints: flags.entry } : {}),
@@ -161,7 +164,13 @@ function printAudit(entries, io) {
         }
     }
 }
-function runAudit(root, flags, io, dependencies, format) {
+function auditExitCode(entries, failOn) {
+    if (entries.some((entry) => entry.status === "unavailable"))
+        return ExitCode.Failure;
+    const blocking = failOn === "none" ? [] : advisoriesAtOrAbove(entries, failOn);
+    return blocking.length > 0 ? ExitCode.Findings : ExitCode.Ok;
+}
+function runAudit({ root, flags, io, dependencies, format }) {
     const failOn = flags["fail-on"] ?? "high";
     if (failOn !== "none" && !SEVERITIES.includes(failOn)) {
         io.err(`--fail-on must be one of: ${[...SEVERITIES, "none"].join(", ")}.\n`);
@@ -175,10 +184,7 @@ function runAudit(root, flags, io, dependencies, format) {
         io.out(`${JSON.stringify(entries, null, 2)}\n`);
     else
         printAudit(entries, io);
-    if (entries.some((entry) => entry.status === "unavailable"))
-        return ExitCode.Failure;
-    const blocking = failOn === "none" ? [] : advisoriesAtOrAbove(entries, failOn);
-    return blocking.length > 0 ? ExitCode.Findings : ExitCode.Ok;
+    return auditExitCode(entries, failOn);
 }
 function printRatchet(totals, comparison, io) {
     for (const rule of RULES)
@@ -209,35 +215,39 @@ function printRatchetReport(report, io) {
     else
         printRatchet(totals, comparison, io);
 }
-function runRatchet(root, flags, io, _dependencies, format) {
+function finishRatchet(baselineFile, totals, comparison, ctx) {
+    if (comparison.regressions.length > 0)
+        return ExitCode.Findings;
+    if (ctx.flags.update === true) {
+        writeBaseline(baselineFile, totals);
+        (ctx.format === "sarif" ? ctx.io.err : ctx.io.out)(`Baseline written to ${baselineFile}.\n`);
+    }
+    return ExitCode.Ok;
+}
+function ratchetOptions(flags, maxFunctionLines) {
+    return {
+        ...(flags.src ? { srcDirs: flags.src } : {}),
+        ...(flags["long-function-dir"] ? { longFunctionDirs: flags["long-function-dir"] } : {}),
+        ...(maxFunctionLines === undefined ? {} : { maxFunctionLines }),
+    };
+}
+function runRatchet(ctx) {
+    const { root, flags, io, format } = ctx;
     const maxFunctionLines = parseMaxLines(flags["max-function-lines"]);
     if (maxFunctionLines === null) {
         io.err("--max-function-lines must be a positive integer.\n");
         return ExitCode.Failure;
     }
-    const report = measureProject(root, {
-        ...(flags.src ? { srcDirs: flags.src } : {}),
-        ...(flags["long-function-dir"] ? { longFunctionDirs: flags["long-function-dir"] } : {}),
-        ...(maxFunctionLines === undefined ? {} : { maxFunctionLines }),
-    });
+    const report = measureProject(root, ratchetOptions(flags, maxFunctionLines));
     const baselineFile = path.resolve(root, flags.baseline ?? ".guardrails-baseline.json");
     const baseline = readBaseline(baselineFile);
     if (baseline === null && flags.update !== true) {
         io.err(`No baseline at ${baselineFile}. Run with --update to create one.\n`);
         return ExitCode.Failure;
     }
-    const comparison = baseline === null
-        ? { regressions: [], improvements: [] }
-        : compareToBaseline(baseline, report.totals);
+    const comparison = baseline === null ? { regressions: [], improvements: [] } : compareToBaseline(baseline, report.totals);
     printRatchetReport({ root, baselineFile, totals: report.totals, comparison, format, base: sarifBase(flags) }, io);
-    if (comparison.regressions.length > 0)
-        return ExitCode.Findings;
-    if (flags.update === true) {
-        writeBaseline(baselineFile, report.totals);
-        // SARIF on stdout must stay parseable, so the note goes to stderr in that format.
-        (format === "sarif" ? io.err : io.out)(`Baseline written to ${baselineFile}.\n`);
-    }
-    return ExitCode.Ok;
+    return finishRatchet(baselineFile, report.totals, comparison, ctx);
 }
 const SARIF_COMMANDS = new Set(["secrets", "ratchet"]);
 function isFormat(value) {
@@ -278,41 +288,45 @@ const COMMANDS = {
  * @param dependencies - Replaceable collaborators, for tests.
  * @returns The process exit code. Errors are reported on `io.err`, never thrown.
  */
-export function run(argv, io, dependencies = {}) {
-    let parsed;
+function parseCliArgs(argv, io) {
     try {
-        parsed = parseArgs({ args: [...argv], options: OPTIONS, allowPositionals: true });
+        return parseArgs({ args: [...argv], options: OPTIONS, allowPositionals: true });
     }
     catch (error) {
         io.err(`${error.message}\n\n${USAGE}`);
-        return ExitCode.Failure;
+        return undefined;
     }
+}
+function dispatchNamedCommand(parsed, io, dependencies) {
     const [name, ...extra] = parsed.positionals;
-    if (parsed.values.help === true && name !== "help") {
-        // `--help` or `-h`, alone or after a command: show help instead of "Unknown option".
-        io.out(helpText(argv, dependencies));
-        return ExitCode.Ok;
-    }
-    if (name === "help") {
-        io.out(helpText(argv, dependencies));
-        return ExitCode.Ok;
-    }
-    if (name === undefined) {
-        // No command: the usage goes to standard output as before, without links, and exits 2.
-        io.out(USAGE);
-        return ExitCode.Failure;
-    }
+    const flags = parsed.values;
     const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
     if (command === undefined || extra.length > 0) {
         io.err(`${command === undefined ? `Unknown command: ${name}` : `Unexpected argument: ${extra.join(" ")}`}\n\n${USAGE}`);
         return ExitCode.Failure;
     }
-    const chosen = outputFormat(name, parsed.values);
+    const chosen = outputFormat(name, flags);
     if ("error" in chosen) {
         io.err(`${chosen.error}\n`);
         return ExitCode.Failure;
     }
-    return runCommand(command, parsed.values, io, dependencies, chosen.format);
+    return runCommand(command, { root: path.resolve(flags.root ?? "."), flags, io, dependencies, format: chosen.format });
+}
+/** Run a guardrails CLI command with injectable output and collaborators. */
+export function run(argv, io, dependencies = {}) {
+    const parsed = parseCliArgs(argv, io);
+    if (parsed === undefined)
+        return ExitCode.Failure;
+    const [name] = parsed.positionals;
+    if (parsed.values.help === true || name === "help") {
+        io.out(helpText(argv, dependencies));
+        return ExitCode.Ok;
+    }
+    if (name === undefined) {
+        io.out(USAGE);
+        return ExitCode.Failure;
+    }
+    return dispatchNamedCommand(parsed, io, dependencies);
 }
 /** The usage text, followed by the Star/Feedback links only for a person at a terminal (cliStarLinks.ts). */
 function helpText(argv, dependencies) {
@@ -320,18 +334,16 @@ function helpText(argv, dependencies) {
     return showStarLinks(facts) ? USAGE + STAR_LINKS_HELP + "\n" : USAGE;
 }
 /** Run one command against `--root`, turning thrown errors into exit code 2. */
-function runCommand(command, flags, io, dependencies, format) {
-    const root = path.resolve(flags.root ?? ".");
-    if (!isDirectory(root)) {
-        // A mistyped --root must not pass CI by scanning nothing.
-        io.err(`Root directory not found: ${root}\n`);
+function runCommand(command, ctx) {
+    if (!isDirectory(ctx.root)) {
+        ctx.io.err(`Root directory not found: ${ctx.root}\n`);
         return ExitCode.Failure;
     }
     try {
-        return command(root, flags, io, dependencies, format);
+        return command(ctx);
     }
     catch (error) {
-        io.err(`${error.message}\n`);
+        ctx.io.err(`${error.message}\n`);
         return ExitCode.Failure;
     }
 }

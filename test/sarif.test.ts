@@ -60,7 +60,9 @@ describe("SARIF schema", () => {
   });
 
   it("accepts empty, secret and ratchet logs, including hostile paths", () => {
-    expectValid(secretsToSarif(scan([]), { root }), "empty");
+    const emptyLog = secretsToSarif(scan([]), { root });
+    expect(validate(emptyLog)).toBe(true);
+    expectValid(emptyLog, "empty");
     const findings: SecretFinding[] = [
       { file: "src/a.ts", line: 3, kind: "provider-key" },
       { file: "a b/c#d?.env", line: 1, kind: "env-assignment" },

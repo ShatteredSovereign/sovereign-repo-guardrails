@@ -74,7 +74,13 @@ export interface NpmRunnerOptions {
   command?: string;
   /** Arguments placed before `audit`. Default: none when `command` is given, else those of {@link npmInvocation}. */
   prefixArgs?: readonly string[];
+  /** Command interpreter on Windows (e.g. ComSpec). Default: `cmd.exe`. */
+  comspec?: string;
+  /** Maximum milliseconds to wait for `npm audit`. Default: 60000. */
+  timeoutMs?: number;
 }
+
+const DEFAULT_AUDIT_TIMEOUT_MS = 60_000;
 
 /** A program and the arguments that put it in front of `npm`. */
 export interface NpmInvocation {
@@ -102,12 +108,12 @@ export function npmInvocation(platform: NodeJS.Platform, comspec?: string): NpmI
 
 /** Create a runner that executes `npm audit --json`. */
 export function createNpmRunner(options: NpmRunnerOptions = {}): AuditRunner {
-  const base = npmInvocation(process.platform, process.env["ComSpec"]);
+  const base = npmInvocation(process.platform, options.comspec);
   const command = options.command ?? base.command;
   const prefixArgs = options.prefixArgs ?? (options.command === undefined ? base.prefixArgs : []);
   return (directory, production) => {
     const args = [...prefixArgs, "audit", "--json", ...(production ? ["--omit=dev"] : [])];
-    const result = spawnSync(command, args, { cwd: directory, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    const result = spawnSync(command, args, { cwd: directory, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: options.timeoutMs ?? DEFAULT_AUDIT_TIMEOUT_MS });
     return result.error ? { stdout: "", error: result.error.message } : { stdout: result.stdout };
   };
 }

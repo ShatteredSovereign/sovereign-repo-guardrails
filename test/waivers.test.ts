@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ALLOW_MARKER, scanSecrets, scanText } from "../src/index.js";
-import { isWaived } from "../src/secrets/waivers.js";
+import { isWaived } from "../src/secrets/scan.js";
 import { fakeSecrets } from "./helpers/secrets.js";
 import { makeProject, trackAll } from "./helpers/project.js";
 

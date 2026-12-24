@@ -1,0 +1,17 @@
+{
+  "security": {
+    "allowChildProcess": [
+      "src/audit/audit.ts",
+      "src/files.ts",
+      "src/gitIndex.ts",
+      "src/feedbackSystem.ts"
+    ]
+  },
+  "quality": {
+    "cliFiles": [
+      "src/bin.ts",
+      "src/feedbackCli.ts",
+      "src/feedbackSystem.ts"
+    ]
+  }
+}
