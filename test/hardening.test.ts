@@ -46,12 +46,15 @@ describe("failure-mode hardening regressions", () => {
     expect(() => loadRulesFile(dir)).toThrow(/not a regular file/);
   });
 
-  it("writes ratchet baselines atomically without leaving temp files and rejects non-object JSON (FM-006 / FM-014)", () => {
+  it("writes ratchet baselines atomically, cleans up temp files on failure, and rejects non-object JSON (FM-006 / FM-014)", () => {
     const dir = makeTempDir();
     const baselinePath = path.join(dir, ".guardrails-baseline.json");
     const counts = Object.fromEntries(RULES.map((rule) => [rule, 0])) as Counts;
     writeBaseline(baselinePath, counts);
     expect(readBaseline(baselinePath)).toEqual(counts);
+    expect(readdirSync(dir).filter((name) => name.endsWith(".tmp"))).toEqual([]);
+
+    expect(() => { writeBaseline(dir, counts); }).toThrow();
     expect(readdirSync(dir).filter((name) => name.endsWith(".tmp"))).toEqual([]);
 
     const arrayBaseline = path.join(dir, "array.json");

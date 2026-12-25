@@ -5,7 +5,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { closeSync, fsyncSync, openSync, readFileSync, renameSync, unlinkSync, writeSync } from "node:fs";
+import { closeSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, writeSync } from "node:fs";
 import { RULES } from "./measure.js";
 import type { Counts, Rule } from "./measure.js";
 
@@ -79,14 +79,6 @@ export function readBaseline(file: string): Counts | null {
   return counts;
 }
 
-function cleanupTempFile(tmpFile: string): void {
-  try {
-    unlinkSync(tmpFile);
-  } catch {
-    // intentional-fallback: Temp file may already have been renamed or removed.
-  }
-}
-
 /** Write counts as a baseline file atomically via temp-file + fsync + rename. */
 export function writeBaseline(file: string, counts: Counts): void {
   const ordered = Object.fromEntries(RULES.map((rule) => [rule, counts[rule]]));
@@ -102,7 +94,7 @@ export function writeBaseline(file: string, counts: Counts): void {
     }
     renameSync(tmpFile, file);
   } catch (error) {
-    cleanupTempFile(tmpFile);
+    rmSync(tmpFile, { force: true });
     throw error;
   }
 }

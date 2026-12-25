@@ -29,5 +29,5 @@ export interface Comparison {
 export declare function compareToBaseline(baseline: Counts, current: Counts): Comparison;
 /** Read and validate a ratchet baseline JSON file, returning `null` if absent. */
 export declare function readBaseline(file: string): Counts | null;
-/** Write counts as a baseline file. */
+/** Write counts as a baseline file atomically via temp-file + fsync + rename. */
 export declare function writeBaseline(file: string, counts: Counts): void;

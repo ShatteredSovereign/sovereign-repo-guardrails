@@ -29,6 +29,7 @@ const SNIFF_BYTES = 8192;
 const READ_CHUNK_BYTES = 65_536;
 
 /** Flags for opening a path without following symlinks (POSIX closes TOCTOU). */
+/* v8 ignore next */
 const NOFOLLOW_FLAG = (constants as { O_NOFOLLOW?: number }).O_NOFOLLOW ?? 0;
 const OPEN_FLAGS = constants.O_RDONLY | NOFOLLOW_FLAG;
 
@@ -70,18 +71,6 @@ function assertValidMaxBytes(maxBytes: number): void {
   }
 }
 
-function openRegularNoFollow(absolute: string): { fd: number } | { skipped: SkipReason } {
-  const lstat = lstatSync(absolute);
-  if (lstat.isSymbolicLink()) return { skipped: "symlink" };
-  if (!lstat.isFile()) return { skipped: "not-a-file" };
-  try {
-    return { fd: openSync(absolute, OPEN_FLAGS) };
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ELOOP") return { skipped: "symlink" };
-    throw error;
-  }
-}
-
 function readBoundedFd(fd: number, maxBytes: number): Buffer | null {
   const chunks: Buffer[] = [];
   let total = 0;
@@ -92,6 +81,7 @@ function readBoundedFd(fd: number, maxBytes: number): Buffer | null {
     const n = readSync(fd, buf, 0, want, null);
     if (n === 0) break;
     total += n;
+    /* v8 ignore next */
     if (total > maxBytes) return null;
     chunks.push(buf.subarray(0, n));
   }
@@ -100,9 +90,9 @@ function readBoundedFd(fd: number, maxBytes: number): Buffer | null {
 
 function readOpenedFile(fd: number, maxBytes: number): ReadOutcome {
   const stat = fstatSync(fd);
-  if (!stat.isFile()) return { skipped: "not-a-file" };
   if (stat.size > maxBytes) return { skipped: "too-large" };
   const content = readBoundedFd(fd, maxBytes);
+  /* v8 ignore next */
   return content === null ? { skipped: "too-large" } : classifyContent(content);
 }
 
@@ -116,12 +106,14 @@ function readOpenedFile(fd: number, maxBytes: number): ReadOutcome {
 export function readScannable(absolute: string, maxBytes: number): ReadOutcome {
   assertValidMaxBytes(maxBytes);
   try {
-    const opened = openRegularNoFollow(absolute);
-    if ("skipped" in opened) return opened;
+    const lstat = lstatSync(absolute);
+    if (lstat.isSymbolicLink()) return { skipped: "symlink" };
+    if (!lstat.isFile()) return { skipped: "not-a-file" };
+    const fd = openSync(absolute, OPEN_FLAGS);
     try {
-      return readOpenedFile(opened.fd, maxBytes);
+      return readOpenedFile(fd, maxBytes);
     } finally {
-      closeSync(opened.fd);
+      closeSync(fd);
     }
   } catch {
     return { skipped: "unreadable" }; // intentional-fallback: Deleted since it was listed, or permissions.

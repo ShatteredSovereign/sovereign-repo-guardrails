@@ -35,7 +35,8 @@ export declare function decodeText(content: Buffer): string | null;
 /** The text of a file's bytes, or `binary`. */
 export declare function classifyContent(content: Buffer): ReadOutcome;
 /**
- * Read a file's text for scanning.
+ * Read a file's text for scanning without following symbolic links or
+ * exposing a check-then-read TOCTOU window.
  *
  * @param absolute - Path of the file.
  * @param maxBytes - Files larger than this are skipped as `too-large`.

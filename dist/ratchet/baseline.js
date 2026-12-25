@@ -3,7 +3,8 @@
  *
  * @packageDocumentation
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { closeSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, writeSync } from "node:fs";
 import { RULES } from "./measure.js";
 /**
  * Compare current counts with a baseline.
@@ -40,7 +41,7 @@ function readTextIfPresent(file) {
     }
 }
 function requireNonNegativeInt(record, rule, file) {
-    const value = record[rule];
+    const value = Object.hasOwn(record, rule) ? record[rule] : undefined;
     if (typeof value === "number" && Number.isInteger(value) && value >= 0)
         return value;
     throw new Error(`Baseline ${file} is invalid: "${rule}" must be a non-negative integer.`);
@@ -51,14 +52,32 @@ export function readBaseline(file) {
     if (text === null)
         return null;
     const parsed = JSON.parse(text);
-    const record = typeof parsed === "object" && parsed !== null ? parsed : {};
+    const record = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+        ? parsed
+        : {};
     const counts = {};
     for (const rule of RULES)
         counts[rule] = requireNonNegativeInt(record, rule, file);
     return counts;
 }
-/** Write counts as a baseline file. */
+/** Write counts as a baseline file atomically via temp-file + fsync + rename. */
 export function writeBaseline(file, counts) {
     const ordered = Object.fromEntries(RULES.map((rule) => [rule, counts[rule]]));
-    writeFileSync(file, `${JSON.stringify(ordered, null, 2)}\n`);
+    const payload = `${JSON.stringify(ordered, null, 2)}\n`;
+    const tmpFile = `${file}.${String(process.pid)}.${randomUUID()}.tmp`;
+    try {
+        const fd = openSync(tmpFile, "wx", 0o600);
+        try {
+            writeSync(fd, payload, null, "utf8");
+            fsyncSync(fd);
+        }
+        finally {
+            closeSync(fd);
+        }
+        renameSync(tmpFile, file);
+    }
+    catch (error) {
+        rmSync(tmpFile, { force: true });
+        throw error;
+    }
 }
