@@ -12,6 +12,8 @@ import type { TypeScriptApi } from "../typescript.js";
 import { extractFacts } from "./facts.js";
 import type { ExportedName, FileFacts } from "./facts.js";
 import { resolveSpecifier } from "./resolve.js";
+import { loadTsconfigPaths } from "./tsconfig.js";
+import type { TsconfigPaths } from "./tsconfig.js";
 
 /** How an export is (not) used. */
 export type DeadExportCategory = "unused" | "tests-only" | "own-file-only" | "command-only";
@@ -53,6 +55,8 @@ export interface AnalyzeOptions {
    * imports, is reported as `command-only`. Default: `["registerCommand"]`; an empty list turns this off.
    */
   commandCalls?: readonly string[];
+  /** Optional tsconfig `baseUrl` and `paths` mappings for resolving aliased imports. */
+  tsconfigPaths?: TsconfigPaths;
 }
 
 const DEFAULT_COMMAND_CALLS: readonly string[] = ["registerCommand"];
@@ -87,12 +91,13 @@ function collectFacts(
   ts: TypeScriptApi,
   files: readonly SourceInput[],
   commandCalls: ReadonlySet<string>,
+  tsconfigPaths?: TsconfigPaths,
 ): { facts: Map<string, FileFacts>; uses: UseMap } {
   const known = new Set(files.map((file) => file.path));
   const facts = new Map<string, FileFacts>();
   const uses: UseMap = new Map();
   for (const file of files) {
-    const fileFacts = extractFacts({ ts, filePath: file.path, text: file.text, resolve: (specifier) => resolveSpecifier(known, file.path, specifier), commandCalls });
+    const fileFacts = extractFacts({ ts, filePath: file.path, text: file.text, resolve: (specifier) => resolveSpecifier(known, file.path, specifier, tsconfigPaths), commandCalls });
     facts.set(file.path, fileFacts);
     const fromTest = isTestFile(file.path);
     for (const { target, name } of fileFacts.references.filter((ref) => ref.target !== file.path)) {
@@ -230,7 +235,7 @@ export function analyzeExports(
   options: AnalyzeOptions,
 ): DeadExport[] {
   const entryPoints = options.entryPoints ?? new Set<string>();
-  const { facts, uses } = collectFacts(ts, files, new Set(options.commandCalls ?? DEFAULT_COMMAND_CALLS));
+  const { facts, uses } = collectFacts(ts, files, new Set(options.commandCalls ?? DEFAULT_COMMAND_CALLS), options.tsconfigPaths);
   followReexports(facts, uses, entryPoints);
   const registrations = commandRegistrations(facts);
   const examined = files.filter(
@@ -273,9 +278,11 @@ export function findDeadExports(root: string, options: FindOptions = {}): DeadEx
   reconcileTrackedSourceFiles(root, files, srcDirs, ANALYSED_EXTENSIONS);
   const inputs = files.map((file) => ({ path: file, text: readSourceFile(root, file) }));
   for (const dir of srcDirs) requireSourceFiles(dir, inputs.filter((input) => isUnder(dir, input.path)).length);
+  const tsconfigPaths = loadTsconfigPaths(root);
   return analyzeExports(ts, inputs, {
     isSource: (file) => srcDirs.some((dir) => isUnder(dir, file)),
     entryPoints: new Set((options.entryPoints ?? []).map((entry) => toPosix(path.normalize(entry)))),
     ...(options.commandCalls ? { commandCalls: options.commandCalls } : {}),
+    ...(tsconfigPaths !== undefined ? { tsconfigPaths } : {}),
   });
 }

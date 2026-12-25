@@ -9,6 +9,7 @@ import { isUnder, readSourceFile, reconcileTrackedSourceFiles, requireSourceFile
 import { loadTypeScript } from "../typescript.js";
 import { extractFacts } from "./facts.js";
 import { resolveSpecifier } from "./resolve.js";
+import { loadTsconfigPaths } from "./tsconfig.js";
 const DEFAULT_COMMAND_CALLS = ["registerCommand"];
 const TEST_FILE = /(^|\/)(__tests__|tests?)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
 /** True for files that hold tests, by directory or file-name convention. */
@@ -25,12 +26,12 @@ function markUsed(uses, target, name, flags) {
     uses.set(target, byName);
     return changed;
 }
-function collectFacts(ts, files, commandCalls) {
+function collectFacts(ts, files, commandCalls, tsconfigPaths) {
     const known = new Set(files.map((file) => file.path));
     const facts = new Map();
     const uses = new Map();
     for (const file of files) {
-        const fileFacts = extractFacts({ ts, filePath: file.path, text: file.text, resolve: (specifier) => resolveSpecifier(known, file.path, specifier), commandCalls });
+        const fileFacts = extractFacts({ ts, filePath: file.path, text: file.text, resolve: (specifier) => resolveSpecifier(known, file.path, specifier, tsconfigPaths), commandCalls });
         facts.set(file.path, fileFacts);
         const fromTest = isTestFile(file.path);
         for (const { target, name } of fileFacts.references.filter((ref) => ref.target !== file.path)) {
@@ -151,7 +152,7 @@ function collectDeadForFile(file, fileFacts, byName, registrations) {
  */
 export function analyzeExports(ts, files, options) {
     const entryPoints = options.entryPoints ?? new Set();
-    const { facts, uses } = collectFacts(ts, files, new Set(options.commandCalls ?? DEFAULT_COMMAND_CALLS));
+    const { facts, uses } = collectFacts(ts, files, new Set(options.commandCalls ?? DEFAULT_COMMAND_CALLS), options.tsconfigPaths);
     followReexports(facts, uses, entryPoints);
     const registrations = commandRegistrations(facts);
     const examined = files.filter((file) => options.isSource(file.path) && !isTestFile(file.path) && !entryPoints.has(file.path));
@@ -181,9 +182,11 @@ export function findDeadExports(root, options = {}) {
     const inputs = files.map((file) => ({ path: file, text: readSourceFile(root, file) }));
     for (const dir of srcDirs)
         requireSourceFiles(dir, inputs.filter((input) => isUnder(dir, input.path)).length);
+    const tsconfigPaths = loadTsconfigPaths(root);
     return analyzeExports(ts, inputs, {
         isSource: (file) => srcDirs.some((dir) => isUnder(dir, file)),
         entryPoints: new Set((options.entryPoints ?? []).map((entry) => toPosix(path.normalize(entry)))),
         ...(options.commandCalls ? { commandCalls: options.commandCalls } : {}),
+        ...(tsconfigPaths !== undefined ? { tsconfigPaths } : {}),
     });
 }

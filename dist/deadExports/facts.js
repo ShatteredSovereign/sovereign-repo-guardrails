@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 import path from "node:path";
+import { exposedExportName, visitCommonJsExports } from "./commonjs.js";
 import { boundNames } from "./declarations.js";
 import { ALL, describeUse, unwrap } from "./moduleUse.js";
 import { analyseScopes } from "./scope.js";
@@ -221,6 +222,7 @@ function declarationPass(ctx, node) {
         collectImport(ctx, node);
     collectImportEquals(ctx, node);
     collectExportDeclaration(ctx, node);
+    visitCommonJsExports(ts, node, ctx.cjsExportRefs, (cjs) => { addExport(ctx, cjs.name, cjs.local, cjs.node); });
     collectLoad(ctx, node);
     collectImportType(ctx, node);
     ts.forEachChild(node, (child) => { declarationPass(ctx, child); });
@@ -292,10 +294,9 @@ function bindAliases(ctx) {
     }
 }
 /** `import { a } from "./x"; export { a }` re-exports like `export { a } from "./x"`; exporting a namespace exposes the module. */
-function collectLocalExport(ctx, reference, bound) {
-    const specifier = reference.id.parent;
+function collectLocalExport(ctx, exposed, bound) {
     if (bound?.member !== undefined) {
-        ctx.facts.namedReexports.push({ exposed: specifier.name.text, target: bound.target, source: bound.member });
+        ctx.facts.namedReexports.push({ exposed, target: bound.target, source: bound.member });
     }
     else if (bound) {
         addReference(ctx, bound.target, ALL);
@@ -303,15 +304,13 @@ function collectLocalExport(ctx, reference, bound) {
 }
 function countReference(ctx, reference) {
     const bound = ctx.modules.get(reference.binding);
-    if (ctx.ts.isExportSpecifier(reference.id.parent)) {
-        collectLocalExport(ctx, reference, bound);
-    }
-    else if (bound?.member !== undefined) {
+    const exposed = exposedExportName(ctx.ts, reference.id, ctx.cjsExportRefs);
+    if (exposed !== undefined)
+        collectLocalExport(ctx, exposed, bound);
+    else if (bound?.member !== undefined)
         addReference(ctx, bound.target, bound.member);
-    }
     else if (!bound && reference.binding.moduleLevel && !reference.binding.isImport) {
-        const name = reference.id.text;
-        ctx.facts.ownUses.set(name, (ctx.facts.ownUses.get(name) ?? 0) + 1);
+        ctx.facts.ownUses.set(reference.id.text, (ctx.facts.ownUses.get(reference.id.text) ?? 0) + 1);
     }
 }
 /** Credit what each use of an imported name, a loaded module or an alias of one takes from the other file. */
@@ -337,6 +336,7 @@ export function extractFacts({ ts, filePath: file, text, resolve, commandCalls }
         scopes: analyseScopes(ts, source),
         modules: new Map(),
         loads: [],
+        cjsExportRefs: new Map(),
     };
     declarationPass(ctx, source);
     usagePass(ctx);

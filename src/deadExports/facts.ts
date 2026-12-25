@@ -7,6 +7,7 @@
 import path from "node:path";
 import type { CallExpression, Declaration, ExportDeclaration, ExportSpecifier, Identifier, ImportDeclaration, VariableStatement, Node, ScriptKind, SignatureDeclaration, SourceFile, SyntaxKind } from "typescript";
 import type { TypeScriptApi } from "../typescript.js";
+import { exposedExportName, visitCommonJsExports } from "./commonjs.js";
 import { boundNames } from "./declarations.js";
 import { ALL, describeUse, unwrap } from "./moduleUse.js";
 import type { ModuleUse } from "./moduleUse.js";
@@ -93,6 +94,7 @@ interface Context {
   /** Local bindings that stand for something in another module. */
   modules: Map<Binding, ModuleBinding>;
   loads: LoadedModule[];
+  cjsExportRefs: Map<Identifier, string>;
 }
 
 function scriptKind(ts: TypeScriptApi, file: string): ScriptKind | undefined {
@@ -286,6 +288,7 @@ function declarationPass(ctx: Context, node: Node): void {
   if (ts.isImportDeclaration(node)) collectImport(ctx, node);
   collectImportEquals(ctx, node);
   collectExportDeclaration(ctx, node);
+  visitCommonJsExports(ts, node, ctx.cjsExportRefs, (cjs) => { addExport(ctx, cjs.name, cjs.local, cjs.node); });
   collectLoad(ctx, node);
   collectImportType(ctx, node);
   ts.forEachChild(node, (child) => { declarationPass(ctx, child); });
@@ -358,10 +361,9 @@ function bindAliases(ctx: Context): void {
 }
 
 /** `import { a } from "./x"; export { a }` re-exports like `export { a } from "./x"`; exporting a namespace exposes the module. */
-function collectLocalExport(ctx: Context, reference: Reference, bound: ModuleBinding | undefined): void {
-  const specifier = reference.id.parent as ExportSpecifier;
+function collectLocalExport(ctx: Context, exposed: string, bound: ModuleBinding | undefined): void {
   if (bound?.member !== undefined) {
-    ctx.facts.namedReexports.push({ exposed: specifier.name.text, target: bound.target, source: bound.member });
+    ctx.facts.namedReexports.push({ exposed, target: bound.target, source: bound.member });
   } else if (bound) {
     addReference(ctx, bound.target, ALL);
   }
@@ -369,13 +371,11 @@ function collectLocalExport(ctx: Context, reference: Reference, bound: ModuleBin
 
 function countReference(ctx: Context, reference: Reference): void {
   const bound = ctx.modules.get(reference.binding);
-  if (ctx.ts.isExportSpecifier(reference.id.parent)) {
-    collectLocalExport(ctx, reference, bound);
-  } else if (bound?.member !== undefined) {
-    addReference(ctx, bound.target, bound.member);
-  } else if (!bound && reference.binding.moduleLevel && !reference.binding.isImport) {
-    const name = reference.id.text;
-    ctx.facts.ownUses.set(name, (ctx.facts.ownUses.get(name) ?? 0) + 1);
+  const exposed = exposedExportName(ctx.ts, reference.id, ctx.cjsExportRefs);
+  if (exposed !== undefined) collectLocalExport(ctx, exposed, bound);
+  else if (bound?.member !== undefined) addReference(ctx, bound.target, bound.member);
+  else if (!bound && reference.binding.moduleLevel && !reference.binding.isImport) {
+    ctx.facts.ownUses.set(reference.id.text, (ctx.facts.ownUses.get(reference.id.text) ?? 0) + 1);
   }
 }
 
@@ -420,6 +420,7 @@ export function extractFacts({ ts, filePath: file, text, resolve, commandCalls }
     scopes: analyseScopes(ts, source),
     modules: new Map(),
     loads: [],
+    cjsExportRefs: new Map(),
   };
   declarationPass(ctx, source);
   usagePass(ctx);

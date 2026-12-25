@@ -88,6 +88,8 @@ const SECRET_RULES: Readonly<Record<SecretKind, RuleText>> = {
   "bearer-token": { name: "BearerToken", summary: "A Bearer credential" },
   "private-key": { name: "PrivateKey", summary: "A private-key block" },
   "env-assignment": { name: "EnvAssignment", summary: "A sensitive-looking name set to a real-looking value in a dotenv file" },
+  "custom-rule": { name: "CustomRule", summary: "Text matched a custom secret rule" },
+  "high-entropy": { name: "HighEntropy", summary: "High-entropy token shaped like a secret" },
 };
 
 const SECRET_HELP =
@@ -292,16 +294,25 @@ class Occurrences {
   }
 }
 
+function secretProperties(finding: SecretFinding): Record<string, string> | undefined {
+  const props: Record<string, string> = {};
+  if (finding.commit !== undefined) props["commit"] = cleanText(finding.commit);
+  if (finding.ruleId !== undefined) props["customRuleId"] = cleanText(finding.ruleId);
+  return Object.keys(props).length > 0 ? props : undefined;
+}
+
 function secretResult(finding: SecretFinding, rules: readonly SecretKind[], options: SarifOptions, seen: Occurrences): SarifResult {
   const ruleId = "secrets/" + finding.kind;
   const uri = uriFor(finding.file, options) ?? "";
+  const properties = secretProperties(finding);
   return {
     ruleId,
     ruleIndex: rules.indexOf(finding.kind),
     level: "error",
     message: { text: SECRET_RULES[finding.kind].summary + " at " + show(finding.file) + ":" + String(finding.line) + ". The matched text is not shown." },
     locations: [locate(finding.file, options, finding.line)],
-    partialFingerprints: { [FINGERPRINT_KEY]: seen.next(fingerprint([ruleId, uri, String(finding.line)])) },
+    partialFingerprints: { [FINGERPRINT_KEY]: seen.next(fingerprint([ruleId, uri, String(finding.line), finding.commit ?? "", finding.ruleId ?? ""])) },
+    ...(properties !== undefined ? { properties } : {}),
   };
 }
 
