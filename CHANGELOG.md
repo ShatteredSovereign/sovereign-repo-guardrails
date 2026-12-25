@@ -2,6 +2,18 @@
 
 All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.5.0] - 2026-12-24
+
+### Added
+
+- Git-history and PR diff-range secret scanning (#38): `secrets --history` walks up to `--max-commits <n>` commits (default 500), attaches the commit SHA to each finding, and reports `historyTruncated: true` when older commits remain beyond the cap. `secrets --base <ref>` scans only added or modified lines in `<ref>...HEAD`. Scan modes (`--all`, `--staged`, `--base`, `--history`) are mutually exclusive.
+- Custom secret rules and opt-in entropy (#38): the built-in `provider-key` set grew from 18 to 38 prefix shapes. `secrets --rules <file>` loads extra rules from JSON or a gitleaks-compatible TOML subset, rejecting ReDoS-prone regexes and malformed or oversized rule files with exit code 2. `secrets --entropy` (off by default, `--entropy-threshold <n>`, default 4.5) flags high-entropy tokens while allowlisting UUIDs, standard hex hashes, SRI digests, URLs and placeholders.
+- `dead-exports` resolves `tsconfig.json` `compilerOptions.baseUrl` and `paths` aliases (including relative `extends` chains) and examines CommonJS `module.exports` and `exports.foo` declarations (#38).
+
+### Fixed
+
+- README and roadmap limitations no longer say the scanner has no entropy rule, reads current files only, or that `dead-exports` ignores CommonJS exports and path aliases.
+
 ## [0.4.2] - 2026-12-24
 
 ### Fixed
