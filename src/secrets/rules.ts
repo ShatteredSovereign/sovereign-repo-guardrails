@@ -234,7 +234,9 @@ export function parseRulesContent(text: string, filePath = ""): CompiledRuleset 
 export function loadRulesFile(filePath: string): CompiledRuleset {
   const fd = openSync(filePath, "r");
   try {
-    const size = fstatSync(fd).size;
+    const stat = fstatSync(fd);
+    if (!stat.isFile()) throw new Error(`Custom rules path is not a regular file: ${filePath}`);
+    const size = stat.size;
     if (size > MAX_RULES_BYTES) throw new Error(`Custom rules file exceeds ${String(MAX_RULES_BYTES)} bytes: ${filePath}`);
     const buf = Buffer.alloc(size);
     const bytesRead = readSync(fd, buf, 0, size, 0);

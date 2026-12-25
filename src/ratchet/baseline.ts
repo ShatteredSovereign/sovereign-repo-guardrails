@@ -4,7 +4,8 @@
  * @packageDocumentation
  */
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { closeSync, fsyncSync, openSync, readFileSync, renameSync, unlinkSync, writeSync } from "node:fs";
 import { RULES } from "./measure.js";
 import type { Counts, Rule } from "./measure.js";
 
@@ -59,7 +60,7 @@ function readTextIfPresent(file: string): string | null {
 }
 
 function requireNonNegativeInt(record: Record<string, unknown>, rule: Rule, file: string): number {
-  const value = record[rule];
+  const value = Object.hasOwn(record, rule) ? record[rule] : undefined;
   if (typeof value === "number" && Number.isInteger(value) && value >= 0) return value;
   throw new Error(`Baseline ${file} is invalid: "${rule}" must be a non-negative integer.`);
 }
@@ -69,14 +70,39 @@ export function readBaseline(file: string): Counts | null {
   const text = readTextIfPresent(file);
   if (text === null) return null;
   const parsed: unknown = JSON.parse(text);
-  const record = typeof parsed === "object" && parsed !== null ? (parsed as Record<string, unknown>) : {};
+  const record =
+    typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
   const counts = {} as Counts;
   for (const rule of RULES) counts[rule] = requireNonNegativeInt(record, rule, file);
   return counts;
 }
 
-/** Write counts as a baseline file. */
+function cleanupTempFile(tmpFile: string): void {
+  try {
+    unlinkSync(tmpFile);
+  } catch {
+    // intentional-fallback: Temp file may already have been renamed or removed.
+  }
+}
+
+/** Write counts as a baseline file atomically via temp-file + fsync + rename. */
 export function writeBaseline(file: string, counts: Counts): void {
   const ordered = Object.fromEntries(RULES.map((rule) => [rule, counts[rule]]));
-  writeFileSync(file, `${JSON.stringify(ordered, null, 2)}\n`);
+  const payload = `${JSON.stringify(ordered, null, 2)}\n`;
+  const tmpFile = `${file}.${String(process.pid)}.${randomUUID()}.tmp`;
+  try {
+    const fd = openSync(tmpFile, "wx", 0o600);
+    try {
+      writeSync(fd, payload, null, "utf8");
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    renameSync(tmpFile, file);
+  } catch (error) {
+    cleanupTempFile(tmpFile);
+    throw error;
+  }
 }
