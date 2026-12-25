@@ -73,7 +73,8 @@ describe("exports that count as used", () => {
         "p; renamed;",
       ].join("\n"),
     });
-    expect(names(dead)).toEqual([]);
+    // exports.x is a CommonJS export and nothing in src/user.js reads it.
+    expect(names(dead)).toEqual(["x:unused"]);
   });
 
   it("dynamic import: awaited property access, destructuring, rest and bare use", () => {

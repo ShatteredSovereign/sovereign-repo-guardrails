@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 import type { TypeScriptApi } from "../typescript.js";
+import type { TsconfigPaths } from "./tsconfig.js";
 /** How an export is (not) used. */
 export type DeadExportCategory = "unused" | "tests-only" | "own-file-only" | "command-only";
 /** An export that no production code in another file imports. */
@@ -41,6 +42,8 @@ export interface AnalyzeOptions {
      * imports, is reported as `command-only`. Default: `["registerCommand"]`; an empty list turns this off.
      */
     commandCalls?: readonly string[];
+    /** Optional tsconfig `baseUrl` and `paths` mappings for resolving aliased imports. */
+    tsconfigPaths?: TsconfigPaths;
 }
 /** True for files that hold tests, by directory or file-name convention. */
 export declare function isTestFile(file: string): boolean;

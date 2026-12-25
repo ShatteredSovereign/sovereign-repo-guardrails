@@ -10,11 +10,16 @@
 import path from "node:path";
 import { gitTrackedFiles, listFiles } from "../files.js";
 import { stagedFiles } from "../gitIndex.js";
+import { DEFAULT_ENTROPY_THRESHOLD, hasHighEntropySecret, validateEntropyThreshold } from "./entropy.js";
+import { DEFAULT_MAX_COMMITS, listHistoryCommits, readCommitDiff, readDiffRange, validateGitRef, validateMaxCommits } from "./gitScan.js";
+import type { DiffFileEntry } from "./gitScan.js";
 import { hasCredential, isEnvFile, isPlaceholder, LINE_PATTERNS } from "./patterns.js";
 import type { SecretKind } from "./patterns.js";
 import { privateKeyBlockLines } from "./privateKey.js";
 import { classifyContent, readScannable, SKIP_REASONS } from "./read.js";
 import type { ReadOutcome, SkipReason } from "./read.js";
+import { loadRulesFile, matchCustomRules } from "./rules.js";
+import type { CompiledRuleset } from "./rules.js";
 
 /** A line that looks like it contains a secret. */
 export interface SecretFinding {
@@ -24,6 +29,20 @@ export interface SecretFinding {
   line: number;
   /** What the line looks like. */
   kind: SecretKind;
+  /** Commit SHA when the finding came from a `--history` scan. */
+  commit?: string;
+  /** Custom rule identifier when `kind` is `"custom-rule"`. */
+  ruleId?: string;
+}
+
+/** Options controlling how text lines are matched in {@link scanText}. */
+export interface TextScanOptions {
+  /** Optional compiled custom ruleset (JSON or gitleaks-compatible TOML). */
+  ruleset?: CompiledRuleset;
+  /** Enable opt-in Shannon entropy detection (default: false). */
+  entropy?: boolean;
+  /** Minimum Shannon entropy in bits per character when `entropy` is true (default: 4.5). */
+  entropyThreshold?: number;
 }
 
 /** Options for {@link scanSecrets}. */
@@ -32,9 +51,23 @@ export interface ScanOptions {
   all?: boolean;
   /**
    * Scan what is staged for the next commit (the index, not the working tree), for use in a
-   * pre-commit hook. Needs a git work tree and cannot be combined with `all`.
+   * pre-commit hook. Needs a git work tree and cannot be combined with `all`, `history`, or `base`.
    */
   staged?: boolean;
+  /** Scan git commit history (bounded by `maxCommits`). Cannot be combined with `all`, `staged`, or `base`. */
+  history?: boolean;
+  /** Maximum commits to scan when `history` is true (default: 500). */
+  maxCommits?: number;
+  /** Scan only added/modified lines in `<base>...HEAD`. Cannot be combined with `all`, `staged`, or `history`. */
+  base?: string;
+  /** Path to a custom rules file (JSON or gitleaks-compatible TOML). */
+  rulesPath?: string;
+  /** Pre-compiled custom ruleset (alternative to `rulesPath` for programmatic callers). */
+  ruleset?: CompiledRuleset;
+  /** Enable opt-in Shannon entropy detection (default: false). */
+  entropy?: boolean;
+  /** Minimum Shannon entropy in bits per character when `entropy` is true (default: 4.5). */
+  entropyThreshold?: number;
   /** Skip files larger than this many bytes. Default: 5,000,000. */
   maxFileBytes?: number;
 }
@@ -64,6 +97,10 @@ export interface ScanResult {
   incompleteFiles?: readonly IncompleteFile[];
   /** True when every scannable candidate file was checked (no `unreadable` or `too-large` skips). */
   complete?: boolean;
+  /** Number of commits scanned when `history` mode was used. */
+  commitsScanned?: number;
+  /** True when `history` mode stopped at `maxCommits` and older commits remain unscanned. */
+  historyTruncated?: boolean;
 }
 
 function isIncompleteReason(reason: SkipReason): reason is IncompleteSkipReason {
@@ -95,11 +132,9 @@ const REASONED_COMMENT_LINE = /^\s*(?:\/\/|#|\/\*+|\*)\s*secret-scan:\s*allow\s+
 export function isWaived(lines: readonly string[], index: number): boolean {
   const line = lines[index] ?? "";
   if (line.includes(ALLOW_MARKER) || REASONED_WAIVER.test(line)) return true;
-  const above = lines[index - 1];
-  return above !== undefined && REASONED_COMMENT_LINE.test(above);
+  return index > 0 && REASONED_COMMENT_LINE.test(lines[index - 1] as string);
 }
 
-/** Characters that are not ASCII: only lines containing one can change when normalised. */
 const NON_ASCII = /[^\p{ASCII}]/u;
 
 /** Invisible format characters: zero-width spaces and joiners, soft hyphens, bidirectional controls, tag characters. */
@@ -134,10 +169,6 @@ function isNameChar(c: string): boolean {
 /**
  * The name and raw value of a dotenv assignment line, or null when the line is not one.
  *
- * Reads exactly what `/^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/` matched, but with one
- * forward scan and no backtracking, so a hostile line cannot make it slow. The pattern is tried
- * with the optional `export` prefix first (it is greedy), then without it.
- *
  * @param line - One line of a dotenv file, as split on `\r?\n`.
  */
 function parseDotenvAssignment(line: string): { name: string; value: string } | null {
@@ -162,11 +193,6 @@ function parseAssignmentAt(line: string, start: number): { name: string; value: 
   return LINE_TERMINATOR.test(value) ? null : { name, value };
 }
 
-/**
- * The kinds of secret one line shows. The line is matched as written and, when it has
- * non-ASCII characters, folded too: both are tried because folding can change what
- * precedes a key and so what the pattern's boundary sees.
- */
 function matchesAnyForm(kind: SecretKind, pattern: RegExp, forms: readonly string[]): boolean {
   return forms.some((form) => hasCredential(kind, pattern, form));
 }
@@ -186,6 +212,27 @@ function lineKinds(line: string, folded: string, dotenv: boolean): Set<SecretKin
   return kinds;
 }
 
+interface LineScanInput {
+  readonly file: string;
+  readonly lineNumber: number;
+  readonly foldedLine: string;
+  readonly hadHigherSignal: boolean;
+}
+
+function scanLineExtras(input: LineScanInput, options: TextScanOptions): SecretFinding[] {
+  const extra: SecretFinding[] = [];
+  if (options.ruleset !== undefined) {
+    for (const ruleId of matchCustomRules(options.ruleset, input.file, input.foldedLine)) {
+      extra.push({ file: input.file, line: input.lineNumber, kind: "custom-rule", ruleId });
+    }
+  }
+  if (options.entropy === true && !input.hadHigherSignal && extra.length === 0) {
+    const threshold = options.entropyThreshold ?? DEFAULT_ENTROPY_THRESHOLD;
+    if (hasHighEntropySecret(input.foldedLine, threshold)) extra.push({ file: input.file, line: input.lineNumber, kind: "high-entropy" });
+  }
+  return extra;
+}
+
 /**
  * Scan one file's text. Pure: no file access.
  *
@@ -195,17 +242,20 @@ function lineKinds(line: string, folded: string, dotenv: boolean): Set<SecretKin
  *
  * @param file - The file's path, used for dotenv detection and in findings.
  * @param text - The file's contents.
+ * @param options - Optional custom ruleset and entropy settings.
  * @returns One finding per kind per line, in line order.
  */
-export function scanText(file: string, text: string): SecretFinding[] {
+export function scanText(file: string, text: string, options: TextScanOptions = {}): SecretFinding[] {
   const lines = text.split(/\r?\n/);
   const folded = lines.map(foldLine);
   const dotenv = isEnvFile(file);
   const findings: SecretFinding[] = [];
   lines.forEach((line, index) => {
-    const kinds = lineKinds(line, folded[index] as string, dotenv);
-    if (kinds.size === 0 || isWaived(lines, index)) return;
+    if (isWaived(lines, index)) return;
+    const foldedLine = folded[index] as string;
+    const kinds = lineKinds(line, foldedLine, dotenv);
     for (const kind of kinds) findings.push({ file, line: index + 1, kind });
+    findings.push(...scanLineExtras({ file, lineNumber: index + 1, foldedLine, hadHigherSignal: kinds.size > 0 }, options));
   });
   for (const line of privateKeyBlockLines(folded.join("\n"))) {
     if (!isWaived(lines, line - 1)) findings.push({ file, line, kind: "private-key" });
@@ -219,7 +269,6 @@ interface Candidate {
   outcome: ReadOutcome;
 }
 
-/** The files to scan under the options given, each already read. */
 function stagedCandidate(staged: ReturnType<typeof stagedFiles> extends Generator<infer T> ? T : never): Candidate {
   return { file: staged.path, outcome: "content" in staged ? classifyContent(staged.content) : { skipped: staged.skipped } };
 }
@@ -233,35 +282,134 @@ function* candidates(root: string, options: ScanOptions, maxBytes: number): Gene
   for (const file of files) yield { file, outcome: readScannable(path.join(root, file), maxBytes) };
 }
 
+function activeScanModes(options: ScanOptions): string[] {
+  const modes: string[] = [];
+  if (options.staged === true) modes.push("--staged");
+  if (options.all === true) modes.push("--all");
+  if (options.history === true) modes.push("--history");
+  if (options.base !== undefined) modes.push("--base");
+  return modes;
+}
+
+function validateScanMode(options: ScanOptions): void {
+  const active = activeScanModes(options);
+  if (active.length > 1) {
+    throw new Error(`${active[0] as string} and ${active[1] as string} cannot be combined: choose a single scan mode.`);
+  }
+  if (options.base !== undefined) validateGitRef(options.base);
+  if (options.maxCommits !== undefined) validateMaxCommits(options.maxCommits);
+  if (options.entropyThreshold !== undefined) validateEntropyThreshold(options.entropyThreshold);
+}
+
+function resolveTextOptions(options: ScanOptions): TextScanOptions {
+  const ruleset = options.ruleset ?? (options.rulesPath !== undefined ? loadRulesFile(options.rulesPath) : undefined);
+  return {
+    ...(ruleset !== undefined ? { ruleset } : {}),
+    ...(options.entropy === true ? { entropy: true } : {}),
+    ...(options.entropyThreshold !== undefined ? { entropyThreshold: options.entropyThreshold } : {}),
+  };
+}
+
+interface ScanAccumulator {
+  findings: SecretFinding[];
+  incompleteFiles: IncompleteFile[];
+  skippedByReason: Record<SkipReason, number>;
+  filesScanned: number;
+}
+
+function createAccumulator(): ScanAccumulator {
+  return {
+    findings: [],
+    incompleteFiles: [],
+    skippedByReason: Object.fromEntries(SKIP_REASONS.map((reason) => [reason, 0])) as Record<SkipReason, number>,
+    filesScanned: 0,
+  };
+}
+
+function finalizeAccumulator(
+  acc: ScanAccumulator,
+  extra?: { commitsScanned?: number; historyTruncated?: boolean },
+): ScanResult & { incompleteFiles: readonly IncompleteFile[]; complete: boolean } {
+  const filesSkipped = SKIP_REASONS.reduce((total, reason) => total + acc.skippedByReason[reason], 0);
+  return {
+    findings: acc.findings,
+    filesScanned: acc.filesScanned,
+    filesSkipped,
+    skippedByReason: acc.skippedByReason,
+    incompleteFiles: acc.incompleteFiles,
+    complete: acc.incompleteFiles.length === 0,
+    ...(extra?.commitsScanned !== undefined ? { commitsScanned: extra.commitsScanned } : {}),
+    ...(extra?.historyTruncated !== undefined ? { historyTruncated: extra.historyTruncated } : {}),
+  };
+}
+
+function scanDiffHunk(entry: DiffFileEntry, startLine: number, text: string, textOptions: TextScanOptions): SecretFinding[] {
+  return scanText(entry.file, text, textOptions).map((finding) => ({
+    ...finding,
+    line: finding.line + startLine - 1,
+    ...(entry.commit !== undefined ? { commit: entry.commit } : {}),
+  }));
+}
+
+function scanSingleDiffEntry(entry: DiffFileEntry, acc: ScanAccumulator, maxBytes: number, textOptions: TextScanOptions): void {
+  if (entry.binary) { acc.skippedByReason.binary += 1; return; }
+  const totalBytes = entry.hunks.reduce((sum, hunk) => sum + Buffer.byteLength(hunk.lines.join("\n"), "utf8"), 0);
+  if (totalBytes > maxBytes) {
+    acc.skippedByReason["too-large"] += 1;
+    acc.incompleteFiles.push({ file: entry.file, reason: "too-large" });
+    return;
+  }
+  acc.filesScanned += 1;
+  for (const hunk of entry.hunks) {
+    acc.findings.push(...scanDiffHunk(entry, hunk.startLine, hunk.lines.join("\n"), textOptions));
+  }
+}
+
+function scanDiffEntries(
+  entries: readonly DiffFileEntry[],
+  acc: ScanAccumulator,
+  maxBytes: number,
+  textOptions: TextScanOptions,
+): void {
+  for (const entry of entries) scanSingleDiffEntry(entry, acc, maxBytes, textOptions);
+}
+
 /**
  * Scan a repository for secrets.
  *
  * By default, files tracked by git and untracked files that are not gitignored are
  * scanned. Outside a git repository, or with `all`, every file under `root` is
  * scanned, except `node_modules`, `.git` and build output. With `staged`, the files staged in the
- * index are scanned as they will be committed. Symbolic links are never followed, in
- * any mode; each is counted as skipped (see `read.ts`).
+ * index are scanned as they will be committed. With `base`, only added/modified lines in
+ * `<base>...HEAD` are scanned. With `history`, git commit history up to `maxCommits` is scanned.
+ * Symbolic links are never followed, in any mode; each is counted as skipped (see `read.ts`).
  *
  * @param root - The repository root.
  * @param options - Scan options.
- * @throws {Error} When `staged` is combined with `all`, or `root` is not in a git work tree.
+ * @throws {Error} When incompatible scan modes are combined, rules fail validation, or git fails.
  */
 export function scanSecrets(root: string, options: ScanOptions = {}): ScanResult & { incompleteFiles: readonly IncompleteFile[]; complete: boolean } {
-  if (options.staged === true && options.all === true) throw new Error("--staged and --all cannot be combined: staged scans only what is about to be committed.");
+  validateScanMode(options);
+  const textOptions = resolveTextOptions(options);
   const maxBytes = options.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES;
-  const findings: SecretFinding[] = [];
-  const incompleteFiles: IncompleteFile[] = [];
-  const skippedByReason = Object.fromEntries(SKIP_REASONS.map((reason) => [reason, 0])) as Record<SkipReason, number>;
-  let filesScanned = 0;
+  const acc = createAccumulator();
+  if (options.base !== undefined) {
+    scanDiffEntries(readDiffRange(root, options.base), acc, maxBytes, textOptions);
+    return finalizeAccumulator(acc);
+  }
+  if (options.history === true) {
+    const history = listHistoryCommits(root, options.maxCommits ?? DEFAULT_MAX_COMMITS);
+    for (const sha of history.commits) scanDiffEntries(readCommitDiff(root, sha), acc, maxBytes, textOptions);
+    return finalizeAccumulator(acc, { commitsScanned: history.commits.length, historyTruncated: history.truncated });
+  }
   for (const { file, outcome } of candidates(root, options, maxBytes)) {
     if ("skipped" in outcome) {
-      skippedByReason[outcome.skipped] += 1;
-      if (isIncompleteReason(outcome.skipped)) incompleteFiles.push({ file, reason: outcome.skipped });
+      acc.skippedByReason[outcome.skipped] += 1;
+      if (isIncompleteReason(outcome.skipped)) acc.incompleteFiles.push({ file, reason: outcome.skipped });
       continue;
     }
-    filesScanned += 1;
-    findings.push(...scanText(file, outcome.text));
+    acc.filesScanned += 1;
+    acc.findings.push(...scanText(file, outcome.text, textOptions));
   }
-  const filesSkipped = SKIP_REASONS.reduce((total, reason) => total + skippedByReason[reason], 0);
-  return { findings, filesScanned, filesSkipped, skippedByReason, incompleteFiles, complete: incompleteFiles.length === 0 };
+  return finalizeAccumulator(acc);
 }

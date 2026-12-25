@@ -15,12 +15,10 @@ import type { DeadExport } from "./deadExports/analyze.js";
 import { compareToBaseline, readBaseline, writeBaseline } from "./ratchet/baseline.js";
 import type { Comparison } from "./ratchet/baseline.js";
 import { measureProject, RULES } from "./ratchet/measure.js";
-import { formatSarif, ratchetToSarif, secretsToSarif } from "./sarif.js";
+import { formatSarif, ratchetToSarif } from "./sarif.js";
 import type { Counts } from "./ratchet/measure.js";
 import { processTerminalFacts, showStarLinks, STAR_LINKS_HELP, type TerminalFacts } from "./starLinks.js";
-import { SKIP_REASONS } from "./secrets/read.js";
-import { isScanIncomplete, scanSecrets } from "./secrets/scan.js";
-import type { IncompleteFile, ScanResult } from "./secrets/scan.js";
+import { runSecretsCommand } from "./secretsCommand.js";
 import { ExitCode } from "./types.js";
 import type { ExitCodeValue, Output } from "./types.js";
 
@@ -61,6 +59,12 @@ secrets:
   --all          Scan every file under the root, including gitignored files.
   --staged       Scan what is staged for the next commit, as it will be committed (for a
                  pre-commit hook). Needs a git work tree; cannot be combined with --all.
+  --history      Scan git commit history (bounded by --max-commits, default 500).
+  --max-commits <n>  Maximum commits to scan with --history (default: 500).
+  --base <ref>   Scan only added/modified lines in <ref>...HEAD (for PR diff scanning).
+  --rules <file> Load custom rules from a JSON or gitleaks-compatible TOML file.
+  --entropy      Enable opt-in Shannon entropy detection (off by default).
+  --entropy-threshold <n>  Minimum bits/char for --entropy (default: 4.5).
 
 dead-exports:
   --src <dir>    Directory whose exports are examined; repeatable (default: src; "." is
@@ -97,6 +101,12 @@ const OPTIONS = {
   "sarif-root": { type: "string" },
   all: { type: "boolean" },
   staged: { type: "boolean" },
+  history: { type: "boolean" },
+  "max-commits": { type: "string" },
+  base: { type: "string" },
+  rules: { type: "string" },
+  entropy: { type: "boolean" },
+  "entropy-threshold": { type: "string" },
   src: { type: "string", multiple: true },
   entry: { type: "string", multiple: true },
   fail: { type: "boolean" },
@@ -120,12 +130,6 @@ function isDirectory(target: string): boolean {
 
 const plural = (count: number, noun: string): string => `${String(count)} ${noun}${count === 1 ? "" : "s"}`;
 
-/** "0 skipped", or "3 skipped: 2 binary, 1 symlink". */
-function skipSummary(result: ScanResult): string {
-  const parts = SKIP_REASONS.filter((reason) => result.skippedByReason[reason] > 0).map((reason) => `${String(result.skippedByReason[reason])} ${reason}`);
-  return parts.length === 0 ? "0 skipped" : `${String(result.filesSkipped)} skipped: ${parts.join(", ")}`;
-}
-
 interface CommandContext {
   readonly root: string;
   readonly flags: Flags;
@@ -134,47 +138,8 @@ interface CommandContext {
   readonly format: Format;
 }
 
-function incompleteBreakdown(result: ScanResult): string {
-  const parts: string[] = [];
-  if (result.skippedByReason.unreadable > 0) parts.push(`${String(result.skippedByReason.unreadable)} unreadable`);
-  if (result.skippedByReason["too-large"] > 0) parts.push(`${String(result.skippedByReason["too-large"])} too-large`);
-  return parts.join(", ");
-}
-
-function printIncompleteScan(result: ScanResult & { incompleteFiles: readonly IncompleteFile[] }, write: (text: string) => void): void {
-  const incomplete = result.incompleteFiles;
-  const count = result.skippedByReason.unreadable + result.skippedByReason["too-large"];
-  write(`INCOMPLETE SCAN: ${plural(count, "candidate file")} could not be scanned (${incompleteBreakdown(result)}):\n`);
-  for (const item of incomplete) write(`  ${item.reason}  ${item.file}\n`);
-}
-
-function printSecretsText(result: ScanResult & { incompleteFiles: readonly IncompleteFile[] }, io: Output): void {
-  for (const finding of result.findings) io.out(`${finding.file}:${String(finding.line)}  ${finding.kind}\n`);
-  io.out(`${plural(result.findings.length, "finding")} in ${plural(result.filesScanned, "file")} scanned (${skipSummary(result)}).\n`);
-  if (isScanIncomplete(result)) printIncompleteScan(result, io.out);
-}
-
-function printSecretsSarif(
-  result: ScanResult & { incompleteFiles: readonly IncompleteFile[] },
-  { root, flags, io }: CommandContext,
-): void {
-  const args = ["secrets", ...(flags.all === true ? ["--all"] : []), ...(flags.staged === true ? ["--staged"] : [])];
-  io.out(formatSarif(secretsToSarif(result, { root, args, ...sarifBase(flags) })));
-  if (isScanIncomplete(result)) printIncompleteScan(result, io.err);
-}
-
-function secretsExitCode(result: ScanResult): ExitCodeValue {
-  if (isScanIncomplete(result)) return ExitCode.Failure;
-  return result.findings.length > 0 ? ExitCode.Findings : ExitCode.Ok;
-}
-
 function runSecrets(ctx: CommandContext): ExitCodeValue {
-  const { root, flags, io, format } = ctx;
-  const result = scanSecrets(root, { all: flags.all === true, staged: flags.staged === true });
-  if (format === "sarif") printSecretsSarif(result, ctx);
-  else if (format === "json") io.out(`${JSON.stringify(result, null, 2)}\n`);
-  else printSecretsText(result, io);
-  return secretsExitCode(result);
+  return runSecretsCommand(ctx.root, ctx.flags, ctx.io, ctx.format);
 }
 
 /** The command-registering calls to look for: `--command-call` values, none with `--no-command-calls`, else the default. */

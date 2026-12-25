@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 /** The category of a finding. The matched text is never reported. */
-export type SecretKind = "provider-key" | "bearer-token" | "private-key" | "env-assignment";
+export type SecretKind = "provider-key" | "bearer-token" | "private-key" | "env-assignment" | "custom-rule" | "high-entropy";
 /** A pattern and the kind of secret it indicates. */
 interface SecretPattern {
     /** The category reported for a match. */
@@ -25,6 +25,12 @@ export declare const LINE_PATTERNS: readonly SecretPattern[];
  * name, so `.env.` and `.env ` are the same file as `.env`.
  */
 export declare function isEnvFile(file: string): boolean;
+/**
+ * True when a raw value looks like an obvious placeholder, empty string, or repeated fill.
+ *
+ * @param value - The raw or unquoted value.
+ */
+export declare function isPlaceholderValue(value: string): boolean;
 /**
  * True when an assignment in a dotenv file does not hold a real secret: the name
  * is not sensitive, or the value is empty, a URL or a recognisable placeholder.

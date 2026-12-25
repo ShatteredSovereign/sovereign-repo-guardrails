@@ -5,6 +5,7 @@
       "src/feedbackSystem.ts",
       "src/files.ts",
       "src/gitIndex.ts",
+      "src/secrets/gitScan.ts",
       "src/selfUpdate.ts"
     ]
   },

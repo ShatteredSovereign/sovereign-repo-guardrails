@@ -5,7 +5,13 @@
  */
 
 /** The category of a finding. The matched text is never reported. */
-export type SecretKind = "provider-key" | "bearer-token" | "private-key" | "env-assignment";
+export type SecretKind =
+  | "provider-key"
+  | "bearer-token"
+  | "private-key"
+  | "env-assignment"
+  | "custom-rule"
+  | "high-entropy";
 
 /** A pattern and the kind of secret it indicates. */
 interface SecretPattern {
@@ -22,19 +28,39 @@ export const PROVIDER_KEY_SHAPES: readonly string[] = [
   "sk-(?:svcacct|admin)-[A-Za-z0-9_-]{24,}", // OpenAI service-account and admin keys
   "sk-[A-Za-z0-9]{32,}", // OpenAI legacy keys
   "xai-[A-Za-z0-9]{24,}", // xAI
+  "pplx-[A-Za-z0-9]{40,}", // Perplexity
+  "gsk_[A-Za-z0-9]{48,}", // Groq
+  "r8_[A-Za-z0-9]{37}", // Replicate
   "gh[pousr]_[A-Za-z0-9]{20,}", // GitHub personal, OAuth, user-to-server, server-to-server and refresh tokens
   "github_pat_[A-Za-z0-9_]{20,}", // GitHub fine-grained token
-  "glpat-[A-Za-z0-9_-]{20,}", // GitLab personal access token
+  "gl(?:pat|rt|dt|ft)-[A-Za-z0-9_-]{20,}", // GitLab personal, runner, deploy and feed tokens
   "AIza[0-9A-Za-z_-]{35}", // Google API key
-  "AKIA[0-9A-Z]{16}", // AWS access key id
-  "xox[baprs]-[A-Za-z0-9-]{10,}", // Slack
+  "ya29\\.[0-9A-Za-z_-]{50,}", // Google OAuth2 access token
+  "(?:AKIA|ASIA)[0-9A-Z]{16}", // AWS access and temporary session key id
+  "xox[baprs]-[A-Za-z0-9-]{10,}", // Slack bot, app, user, refresh and config tokens
+  "xapp-[0-9]-[A-Z0-9]+-[0-9]+-[a-f0-9]{64}", // Slack app-level token
   "(?:sk|rk)_live_[A-Za-z0-9]{24,}", // Stripe live secret and restricted keys
+  "whsec_[A-Za-z0-9]{32,}", // Stripe webhook signing secret
   "npm_[A-Za-z0-9]{36}", // npm access token
   "hf_[A-Za-z0-9]{34,}", // Hugging Face
   "SG\\.[A-Za-z0-9_-]{22}\\.[A-Za-z0-9_-]{43}", // SendGrid
   "pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,}", // PyPI upload token
-  "dop_v1_[a-f0-9]{64}", // DigitalOcean
+  "do[opr]_v1_[a-f0-9]{64}", // DigitalOcean personal, OAuth and refresh tokens
   "hooks\\.slack\\.com/services/T[A-Z0-9]{8,}/B[A-Z0-9]{8,}/[A-Za-z0-9]{20,}", // Slack incoming webhook
+  "discord(?:app)?\\.com/api/webhooks/[0-9]{17,20}/[A-Za-z0-9_-]{60,}", // Discord webhook
+  "[0-9]{8,10}:AA[A-Za-z0-9_-]{33}", // Telegram bot token
+  "lin_api_[A-Za-z0-9]{40}", // Linear API key
+  "sbp_[a-f0-9]{40}", // Supabase personal access token
+  "sb_secret_[A-Za-z0-9_-]{20,}", // Supabase secret key
+  "(?:vercel|vcp)_[A-Za-z0-9_-]{24,}", // Vercel access token
+  "cf(?:ut|at)_[A-Za-z0-9_-]{32,}", // Cloudflare API token
+  "pscale_(?:tkn|pw|oauth)_[A-Za-z0-9_-]{32,}", // PlanetScale token
+  "PMAK-[a-f0-9]{24}-[a-f0-9]{34}", // Postman API key
+  "dp\\.(?:pt|st|sa|scim|audit)\\.[A-Za-z0-9]{40,}", // Doppler token
+  "hvs\\.[A-Za-z0-9_-]{24,}", // HashiCorp Vault service token
+  "sq0(?:atp|csp)-[A-Za-z0-9_-]{22,}", // Square access token
+  "shp(?:at|ca|pa|ss)_[a-fA-F0-9]{32}", // Shopify access token
+  "xkeysib-[a-f0-9]{64}-[A-Za-z0-9]{16}", // Brevo API key
 ];
 
 /** One alternation of every provider shape. */
@@ -94,6 +120,23 @@ export function isEnvFile(file: string): boolean {
   while (end > 0 && (base[end - 1] === "." || base[end - 1] === " ")) end -= 1; // A loop, not a regex: no backtracking.
   const name = base.slice(0, end).toLowerCase();
   return name === ".env" || name.startsWith(".env.");
+}
+
+/**
+ * True when a raw value looks like an obvious placeholder, empty string, or repeated fill.
+ *
+ * @param value - The raw or unquoted value.
+ */
+export function isPlaceholderValue(value: string): boolean {
+  const unquoted = value.trim().replace(/^['"]|['"]$/g, "");
+  return (
+    unquoted === "" ||
+    /^https?:\/\//i.test(unquoted) ||
+    PLACEHOLDER_VALUE.test(unquoted) ||
+    PLACEHOLDER_FILL.test(unquoted) ||
+    PLACEHOLDER_WORD.test(unquoted) ||
+    REPEATED_RUN.test(unquoted)
+  );
 }
 
 /**
