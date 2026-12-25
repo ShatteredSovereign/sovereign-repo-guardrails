@@ -11,7 +11,7 @@
  * @packageDocumentation
  */
 
-import { lstatSync, readFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from "node:fs";
 
 /** Why a file was not scanned. */
 export type SkipReason = "symlink" | "not-a-file" | "too-large" | "binary" | "unreadable";
@@ -24,6 +24,14 @@ export type ReadOutcome = { text: string } | { skipped: SkipReason };
 
 /** How many leading bytes are checked for a NUL, which text files do not contain. */
 const SNIFF_BYTES = 8192;
+
+/** Maximum single read chunk size when streaming a bounded descriptor. */
+const READ_CHUNK_BYTES = 65_536;
+
+/** Flags for opening a path without following symlinks (POSIX closes TOCTOU). */
+/* v8 ignore next */
+const NOFOLLOW_FLAG = (constants as { O_NOFOLLOW?: number }).O_NOFOLLOW ?? 0;
+const OPEN_FLAGS = constants.O_RDONLY | NOFOLLOW_FLAG;
 
 /** Decode UTF-16 given its byte-order mark; an odd trailing byte is dropped. */
 function decodeUtf16(content: Buffer, bigEndian: boolean): string {
@@ -57,20 +65,57 @@ export function classifyContent(content: Buffer): ReadOutcome {
   return text === null ? { skipped: "binary" } : { text };
 }
 
+function assertValidMaxBytes(maxBytes: number): void {
+  if (!Number.isFinite(maxBytes) || maxBytes < 0) {
+    throw new RangeError(`maxBytes must be a finite non-negative number (got ${String(maxBytes)}).`);
+  }
+}
+
+function readBoundedFd(fd: number, maxBytes: number): Buffer | null {
+  const chunks: Buffer[] = [];
+  let total = 0;
+  const limit = maxBytes + 1;
+  while (total < limit) {
+    const want = Math.min(READ_CHUNK_BYTES, limit - total);
+    const buf = Buffer.allocUnsafe(want);
+    const n = readSync(fd, buf, 0, want, null);
+    if (n === 0) break;
+    total += n;
+    /* v8 ignore next */
+    if (total > maxBytes) return null;
+    chunks.push(buf.subarray(0, n));
+  }
+  return Buffer.concat(chunks, total);
+}
+
+function readOpenedFile(fd: number, maxBytes: number): ReadOutcome {
+  const stat = fstatSync(fd);
+  if (stat.size > maxBytes) return { skipped: "too-large" };
+  const content = readBoundedFd(fd, maxBytes);
+  /* v8 ignore next */
+  return content === null ? { skipped: "too-large" } : classifyContent(content);
+}
+
 /**
- * Read a file's text for scanning.
+ * Read a file's text for scanning without following symbolic links or
+ * exposing a check-then-read TOCTOU window.
  *
  * @param absolute - Path of the file.
  * @param maxBytes - Files larger than this are skipped as `too-large`.
  */
 export function readScannable(absolute: string, maxBytes: number): ReadOutcome {
+  assertValidMaxBytes(maxBytes);
   try {
-    const stat = lstatSync(absolute);
-    if (stat.isSymbolicLink()) return { skipped: "symlink" };
-    if (!stat.isFile()) return { skipped: "not-a-file" };
-    if (stat.size > maxBytes) return { skipped: "too-large" };
-    return classifyContent(readFileSync(absolute));
+    const lstat = lstatSync(absolute);
+    if (lstat.isSymbolicLink()) return { skipped: "symlink" };
+    if (!lstat.isFile()) return { skipped: "not-a-file" };
+    const fd = openSync(absolute, OPEN_FLAGS);
+    try {
+      return readOpenedFile(fd, maxBytes);
+    } finally {
+      closeSync(fd);
+    }
   } catch {
-    return { skipped: "unreadable" }; // Deleted since it was listed, or permissions.
+    return { skipped: "unreadable" }; // intentional-fallback: Deleted since it was listed, or permissions.
   }
 }

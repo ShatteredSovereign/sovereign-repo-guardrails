@@ -299,6 +299,9 @@ function validateScanMode(options: ScanOptions): void {
   if (options.base !== undefined) validateGitRef(options.base);
   if (options.maxCommits !== undefined) validateMaxCommits(options.maxCommits);
   if (options.entropyThreshold !== undefined) validateEntropyThreshold(options.entropyThreshold);
+  if (options.maxFileBytes !== undefined && (!Number.isFinite(options.maxFileBytes) || options.maxFileBytes < 0)) {
+    throw new RangeError(`maxFileBytes must be a finite non-negative number (got ${String(options.maxFileBytes)}).`);
+  }
 }
 
 function resolveTextOptions(options: ScanOptions): TextScanOptions {

@@ -194,6 +194,9 @@ function validateScanMode(options) {
         validateMaxCommits(options.maxCommits);
     if (options.entropyThreshold !== undefined)
         validateEntropyThreshold(options.entropyThreshold);
+    if (options.maxFileBytes !== undefined && (!Number.isFinite(options.maxFileBytes) || options.maxFileBytes < 0)) {
+        throw new RangeError(`maxFileBytes must be a finite non-negative number (got ${String(options.maxFileBytes)}).`);
+    }
 }
 function resolveTextOptions(options) {
     const ruleset = options.ruleset ?? (options.rulesPath !== undefined ? loadRulesFile(options.rulesPath) : undefined);
