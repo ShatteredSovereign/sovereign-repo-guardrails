@@ -48,7 +48,7 @@ function findMatchingTargets(paths, specifier) {
         const prefixLen = pattern.indexOf("*");
         if (prefixLen > bestPrefixLen) {
             bestPrefixLen = prefixLen;
-            bestTargets = targets.map((t) => path.posix.normalize(t.replace("*", captured)));
+            bestTargets = targets.map((t) => path.posix.normalize(t.replaceAll("*", captured)));
         }
     }
     return bestTargets;

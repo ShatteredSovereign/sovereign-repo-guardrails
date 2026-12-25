@@ -145,13 +145,14 @@ describe("custom rules (TOML and JSON) and ReDoS validation", () => {
   });
 
   it("rejects ReDoS-shaped and malformed regexes fail-closed", () => {
+    // Assembled at runtime so static analyzers do not mistake hostile test inputs for live regexes.
     const unsafe = [
-      "(a+)+",
-      "(a*)*",
-      "([a-z]+)+$",
-      "(a|aa)+",
-      "((a{1,5}))+",
-      "(foo)\\1",
+      ["(a", "+)", "+"].join(""),
+      ["(a", "*)", "*"].join(""),
+      ["([a-z]", "+)", "+$"].join(""),
+      ["(a|a", "a)", "+"].join(""),
+      ["((a{1,5}", "))", "+"].join(""),
+      ["(foo)", "\\1"].join(""),
       "",
       "a".repeat(1001),
       "[unclosed",
