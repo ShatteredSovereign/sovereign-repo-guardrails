@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 import { spawnSync } from "node:child_process";
+import { assertSafeRelativePath } from "./paths.js";
 const REGULAR_MODES = new Set(["100644", "100755"]);
 const SYMLINK_MODE = "120000";
 /** By default blobs are read in batches no larger than this many bytes, so a huge commit does not sit in memory at once. */
@@ -34,7 +35,9 @@ function stagedEntries(root) {
     const entries = [];
     for (let index = 0; index + 1 < fields.length; index += 2) {
         const [, mode = "", , sha = ""] = fields[index].slice(1).split(" ");
-        entries.push({ path: fields[index + 1], mode, sha });
+        const stagedPath = fields[index + 1];
+        assertSafeRelativePath(stagedPath, "staged path");
+        entries.push({ path: stagedPath, mode, sha });
     }
     return entries;
 }

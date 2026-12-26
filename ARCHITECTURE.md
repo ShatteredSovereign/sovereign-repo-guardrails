@@ -12,9 +12,10 @@
    - `src/ratchet/` (`baseline.ts`, `measure.ts`): Structural smell ratchet and baseline comparison.
    - `src/sarif.ts`: SARIF 2.1.0 formatter for GitHub Code Scanning.
    - `src/files.ts`, `src/gitIndex.ts`, `src/sourceDirs.ts`, `src/typescript.ts`, `src/types.ts`: Bounded file discovery, staged-index reader, and shared types.
+   - `src/paths.ts`, `src/jsonSafe.ts`, `src/boundedRead.ts`: Hostile-path checks, fail-closed JSON parsing, and bounded regular-file reads.
    - `src/feedbackRedact.ts`, `src/feedback.ts`, `src/checkUpdate.ts`: Pure secret redaction, feedback report builder, and manual registry update checker.
 3. **Runner & CLI Shell**
-   - `src/runner.ts`, `src/starLinks.ts`: Programmatic CLI command dispatch with injectable I/O and dependencies.
+   - `src/runner.ts`, `src/cliParse.ts`, `src/starLinks.ts`: Programmatic CLI command dispatch, fail-closed argument helpers, and injectable I/O.
    - `src/bin.ts`, `src/feedbackCli.ts`, `src/feedbackSystem.ts`: Process-boundary entrypoint and interactive terminal/browser helpers.
 
 ## Invariants

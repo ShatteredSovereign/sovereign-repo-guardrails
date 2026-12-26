@@ -35,6 +35,8 @@ describe("usage", () => {
   it("rejects unknown options and extra arguments", () => {
     expect(cli(["secrets", "--nope"])).toMatchObject({ code: ExitCode.Failure, err: expect.stringContaining("nope") as unknown });
     expect(cli(["secrets", "extra"])).toMatchObject({ code: ExitCode.Failure, err: expect.stringContaining("Unexpected argument: extra") as unknown });
+    expect(cli(["help", "extra"])).toMatchObject({ code: ExitCode.Failure, err: expect.stringContaining("Unexpected argument: extra") as unknown });
+    expect(cli(["--help", "nope"])).toMatchObject({ code: ExitCode.Failure, err: expect.stringContaining("Unexpected argument: nope") as unknown });
   });
 });
 

@@ -19,6 +19,7 @@ import { formatSarif, ratchetToSarif } from "./sarif.js";
 import type { Counts } from "./ratchet/measure.js";
 import { processTerminalFacts, showStarLinks, STAR_LINKS_HELP, type TerminalFacts } from "./starLinks.js";
 import { runSecretsCommand } from "./secretsCommand.js";
+import { assertSafeRootFlag, cleanParseError, rejectHelpTrailers } from "./cliParse.js";
 import { ExitCode } from "./types.js";
 import type { ExitCodeValue, Output } from "./types.js";
 
@@ -336,7 +337,7 @@ function parseCliArgs(argv: readonly string[], io: Output): { values: Flags; pos
   try {
     return parseArgs({ args: [...argv], options: OPTIONS, allowPositionals: true });
   } catch (error) {
-    io.err(`${(error as Error).message}\n\n${USAGE}`);
+    io.err(`${cleanParseError((error as Error).message)}\n\n${USAGE}`);
     return undefined;
   }
 }
@@ -359,6 +360,7 @@ export function run(argv: readonly string[], io: Output, dependencies: Dependenc
   const parsed = parseCliArgs(argv, io);
   if (parsed === undefined) return ExitCode.Failure;
   const [name] = parsed.positionals;
+  if (rejectHelpTrailers(parsed.positionals, parsed.values.help === true, io, USAGE)) return ExitCode.Failure;
   if (parsed.values.help === true || name === "help") { io.out(helpText(argv, dependencies)); return ExitCode.Ok; }
   if (name === undefined) { io.out(USAGE); return ExitCode.Failure; }
   return dispatchNamedCommand(parsed, io, dependencies);
@@ -372,6 +374,12 @@ function helpText(argv: readonly string[], dependencies: Dependencies): string {
 
 /** Run one command against `--root`, turning thrown errors into exit code 2. */
 function runCommand(command: Command, ctx: CommandContext): ExitCodeValue {
+  try {
+    assertSafeRootFlag(ctx.flags.root);
+  } catch (error) {
+    ctx.io.err(`${(error as Error).message}\n`);
+    return ExitCode.Failure;
+  }
   if (!isDirectory(ctx.root)) {
     ctx.io.err(`Root directory not found: ${ctx.root}\n`);
     return ExitCode.Failure;

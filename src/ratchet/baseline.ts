@@ -5,7 +5,9 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { closeSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, writeSync } from "node:fs";
+import { closeSync, fsyncSync, openSync, renameSync, rmSync, writeSync } from "node:fs";
+import { MAX_BASELINE_BYTES, readBoundedUtf8 } from "../boundedRead.js";
+import { parseJsonSafe } from "../jsonSafe.js";
 import { RULES } from "./measure.js";
 import type { Counts, Rule } from "./measure.js";
 
@@ -52,7 +54,7 @@ export function compareToBaseline(baseline: Counts, current: Counts): Comparison
  */
 function readTextIfPresent(file: string): string | null {
   try {
-    return readFileSync(file, "utf8");
+    return readBoundedUtf8(file, MAX_BASELINE_BYTES);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;
@@ -69,7 +71,12 @@ function requireNonNegativeInt(record: Record<string, unknown>, rule: Rule, file
 export function readBaseline(file: string): Counts | null {
   const text = readTextIfPresent(file);
   if (text === null) return null;
-  const parsed: unknown = JSON.parse(text);
+  let parsed: unknown;
+  try {
+    parsed = parseJsonSafe(text, `Baseline ${file}`);
+  } catch (error) {
+    throw new Error(`Baseline ${file} is invalid: ${(error as Error).message}`, { cause: error });
+  }
   const record =
     typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
       ? (parsed as Record<string, unknown>)

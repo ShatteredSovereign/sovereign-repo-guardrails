@@ -6,9 +6,11 @@
  *
  * @packageDocumentation
  */
-import { readFileSync, realpathSync, statSync } from "node:fs";
+import { realpathSync, statSync } from "node:fs";
 import path from "node:path";
+import { MAX_SOURCE_BYTES, readBoundedUtf8 } from "./boundedRead.js";
 import { gitTrackedFiles, isInSkippedDir, toPosix } from "./files.js";
+import { assertSafeCliPath, isInsideRoot } from "./paths.js";
 /** Throws when `target` is not an existing directory. */
 function requireDirectory(requested, target) {
     const stat = statSync(target, { throwIfNoEntry: false });
@@ -34,12 +36,14 @@ export function resolveSourceDirs(root, requested, defaults) {
     const realRoot = realpathSync.native(root);
     const resolved = new Set();
     for (const dir of requested ?? defaults) {
+        assertSafeCliPath(dir, "Source directory");
         const target = path.resolve(realRoot, dir);
         requireDirectory(dir, target);
-        const relative = path.relative(realRoot, realpathSync.native(target));
-        if (relative.split(path.sep)[0] === ".." || path.isAbsolute(relative)) {
+        const realTarget = realpathSync.native(target);
+        if (!isInsideRoot(realRoot, realTarget)) {
             throw new Error(`Source directory is outside the root: ${dir}`);
         }
+        const relative = path.relative(realRoot, realTarget);
         resolved.add(toPosix(relative));
     }
     return [...resolved];
@@ -90,7 +94,7 @@ export function reconcileTrackedSourceFiles(root, walked, dirs, extensions) {
 /** Read one source file as UTF-8, failing closed with a clear message on any read error. */
 export function readSourceFile(root, file) {
     try {
-        return readFileSync(path.join(root, file), "utf8");
+        return readBoundedUtf8(path.join(root, file), MAX_SOURCE_BYTES);
     }
     catch (error) {
         throw new Error(`Could not read source file ${file}: ${error.message}`, { cause: error });

@@ -5,7 +5,8 @@
  *
  * @packageDocumentation
  */
-import { closeSync, fstatSync, openSync, readSync } from "node:fs";
+import { readBoundedUtf8 } from "../boundedRead.js";
+import { parseJsonSafe } from "../jsonSafe.js";
 import { parseRulesToml } from "./toml.js";
 const MAX_REGEX_LENGTH = 1000;
 const MAX_RULES_BYTES = 2_000_000;
@@ -153,7 +154,7 @@ function isPlainObject(value) {
 }
 function parseJsonValue(text) {
     try {
-        return JSON.parse(text);
+        return parseJsonSafe(text, "JSON rules file");
     }
     catch (error) {
         throw new Error(`Invalid JSON rules file: ${error.message}`, { cause: error });
@@ -206,20 +207,18 @@ export function parseRulesContent(text, filePath = "") {
  * @throws {Error} When the file cannot be read or contains invalid/unsafe rules.
  */
 export function loadRulesFile(filePath) {
-    const fd = openSync(filePath, "r");
     try {
-        const stat = fstatSync(fd);
-        if (!stat.isFile())
-            throw new Error(`Custom rules path is not a regular file: ${filePath}`);
-        const size = stat.size;
-        if (size > MAX_RULES_BYTES)
-            throw new Error(`Custom rules file exceeds ${String(MAX_RULES_BYTES)} bytes: ${filePath}`);
-        const buf = Buffer.alloc(size);
-        const bytesRead = readSync(fd, buf, 0, size, 0);
-        return parseRulesContent(buf.subarray(0, bytesRead).toString("utf8"), filePath);
+        return parseRulesContent(readBoundedUtf8(filePath, MAX_RULES_BYTES), filePath);
     }
-    finally {
-        closeSync(fd);
+    catch (error) {
+        const message = error.message;
+        if (message.startsWith("Not a regular file:")) {
+            throw new Error(`Custom rules path is not a regular file: ${filePath}`, { cause: error });
+        }
+        if (message.startsWith("File exceeds ")) {
+            throw new Error(`Custom rules file exceeds ${String(MAX_RULES_BYTES)} bytes: ${filePath}`, { cause: error });
+        }
+        throw error;
     }
 }
 function isPathAllowlisted(allowlist, file) {

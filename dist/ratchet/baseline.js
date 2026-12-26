@@ -4,7 +4,9 @@
  * @packageDocumentation
  */
 import { randomUUID } from "node:crypto";
-import { closeSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, writeSync } from "node:fs";
+import { closeSync, fsyncSync, openSync, renameSync, rmSync, writeSync } from "node:fs";
+import { MAX_BASELINE_BYTES, readBoundedUtf8 } from "../boundedRead.js";
+import { parseJsonSafe } from "../jsonSafe.js";
 import { RULES } from "./measure.js";
 /**
  * Compare current counts with a baseline.
@@ -32,7 +34,7 @@ export function compareToBaseline(baseline, current) {
  */
 function readTextIfPresent(file) {
     try {
-        return readFileSync(file, "utf8");
+        return readBoundedUtf8(file, MAX_BASELINE_BYTES);
     }
     catch (error) {
         if (error.code === "ENOENT")
@@ -51,7 +53,13 @@ export function readBaseline(file) {
     const text = readTextIfPresent(file);
     if (text === null)
         return null;
-    const parsed = JSON.parse(text);
+    let parsed;
+    try {
+        parsed = parseJsonSafe(text, `Baseline ${file}`);
+    }
+    catch (error) {
+        throw new Error(`Baseline ${file} is invalid: ${error.message}`, { cause: error });
+    }
     const record = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
         ? parsed
         : {};

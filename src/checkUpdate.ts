@@ -9,6 +9,8 @@
  * @packageDocumentation
  */
 
+import { parseJsonSafe } from "./jsonSafe.js";
+
 /** Exit code: the check ran (up to date, update available, or not published). */
 export const CHECK_UPDATE_OK = 0;
 /** Exit code: the registry could not be checked. */
@@ -219,7 +221,7 @@ async function readBody(response: RegistryResponse): Promise<string | undefined>
 function manifestVersion(body: string): { version: string; parsed: SemVer } | { problem: string } {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(body);
+    parsed = parseJsonSafe(body, "npm registry response");
   } catch {
     return { problem: "the npm registry returned invalid JSON" };
   }
@@ -365,11 +367,13 @@ type Request = { readonly kind: "help" } | { readonly kind: "run"; readonly json
 
 function parseCheckUpdateArgs(argv: readonly string[]): Request {
   let json = false;
+  let help = false;
   for (const arg of argv) {
-    if (arg === "--help" || arg === "-h") return { kind: "help" };
-    if (arg === "--json") json = true;
+    if (arg === "--help" || arg === "-h") help = true;
+    else if (arg === "--json") json = true;
     else return { kind: "error", message: "check-update does not accept " + JSON.stringify(arg) };
   }
+  if (help) return { kind: "help" };
   return { kind: "run", json };
 }
 

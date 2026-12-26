@@ -14,6 +14,7 @@ import { measureProject, RULES } from "./ratchet/measure.js";
 import { formatSarif, ratchetToSarif } from "./sarif.js";
 import { processTerminalFacts, showStarLinks, STAR_LINKS_HELP } from "./starLinks.js";
 import { runSecretsCommand } from "./secretsCommand.js";
+import { assertSafeRootFlag, cleanParseError, rejectHelpTrailers } from "./cliParse.js";
 import { ExitCode } from "./types.js";
 /** The usage text printed by `help` and on a usage error. */
 export const USAGE = `Usage: sovereign-repo-guardrails <command> [options]
@@ -294,7 +295,7 @@ function parseCliArgs(argv, io) {
         return parseArgs({ args: [...argv], options: OPTIONS, allowPositionals: true });
     }
     catch (error) {
-        io.err(`${error.message}\n\n${USAGE}`);
+        io.err(`${cleanParseError(error.message)}\n\n${USAGE}`);
         return undefined;
     }
 }
@@ -319,6 +320,8 @@ export function run(argv, io, dependencies = {}) {
     if (parsed === undefined)
         return ExitCode.Failure;
     const [name] = parsed.positionals;
+    if (rejectHelpTrailers(parsed.positionals, parsed.values.help === true, io, USAGE))
+        return ExitCode.Failure;
     if (parsed.values.help === true || name === "help") {
         io.out(helpText(argv, dependencies));
         return ExitCode.Ok;
@@ -336,6 +339,13 @@ function helpText(argv, dependencies) {
 }
 /** Run one command against `--root`, turning thrown errors into exit code 2. */
 function runCommand(command, ctx) {
+    try {
+        assertSafeRootFlag(ctx.flags.root);
+    }
+    catch (error) {
+        ctx.io.err(`${error.message}\n`);
+        return ExitCode.Failure;
+    }
     if (!isDirectory(ctx.root)) {
         ctx.io.err(`Root directory not found: ${ctx.root}\n`);
         return ExitCode.Failure;

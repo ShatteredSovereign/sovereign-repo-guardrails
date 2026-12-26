@@ -9,6 +9,8 @@
 
 import { closeSync, existsSync, fstatSync, openSync, readSync, realpathSync } from "node:fs";
 import path from "node:path";
+import { assertJsonDepth } from "../jsonSafe.js";
+import { isInsideRoot } from "../paths.js";
 
 /** Resolved `baseUrl` and `paths` mappings from a project's `tsconfig.json`. */
 export interface TsconfigPaths {
@@ -88,16 +90,13 @@ function stripTrailingCommas(text: string): string {
  * @param text - Raw JSONC text.
  */
 export function parseJsonc(text: string): unknown {
-  return JSON.parse(stripTrailingCommas(stripComments(text))) as unknown;
+  const parsed = JSON.parse(stripTrailingCommas(stripComments(text))) as unknown;
+  assertJsonDepth(parsed, "tsconfig.json");
+  return parsed;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isInsideRoot(realRoot: string, candidatePath: string): boolean {
-  const rel = path.relative(realRoot, candidatePath);
-  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
 }
 
 function resolveExtendsPath(configDir: string, extendsSpec: string, realRoot: string): string | undefined {
@@ -105,8 +104,11 @@ function resolveExtendsPath(configDir: string, extendsSpec: string, realRoot: st
   const raw = path.resolve(configDir, extendsSpec);
   const candidate = existsSync(raw) ? raw : existsSync(`${raw}.json`) ? `${raw}.json` : undefined;
   if (candidate === undefined) return undefined;
-  const realCandidate = realpathSync(candidate);
-  return isInsideRoot(realRoot, realCandidate) ? realCandidate : undefined;
+  const realCandidate = realpathSync.native(candidate);
+  if (!isInsideRoot(realRoot, realCandidate)) {
+    throw new Error(`tsconfig extends path is outside the root: ${extendsSpec}`);
+  }
+  return realCandidate;
 }
 
 interface RawTsconfigLayer {
@@ -216,8 +218,10 @@ function mergeLayers(layers: readonly RawTsconfigLayer[], realRoot: string): Tsc
 export function loadTsconfigPaths(root: string, configName = "tsconfig.json"): TsconfigPaths | undefined {
   const configPath = path.join(root, configName);
   if (!existsSync(configPath)) return undefined;
-  const realRoot = realpathSync(root);
-  const realConfig = realpathSync(configPath);
-  if (!isInsideRoot(realRoot, realConfig)) return undefined;
+  const realRoot = realpathSync.native(root);
+  const realConfig = realpathSync.native(configPath);
+  if (!isInsideRoot(realRoot, realConfig)) {
+    throw new Error(`tsconfig.json is outside the root: ${configPath}`);
+  }
   return mergeLayers(readLayerChain(realConfig, { realRoot, visited: new Set<string>(), depth: 0 }), realRoot);
 }

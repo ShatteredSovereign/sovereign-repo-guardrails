@@ -304,6 +304,14 @@ describe("runCheckUpdate", () => {
     expect(calls).toHaveLength(0);
   });
 
+  it.each([["--help", "--bogus"], ["-h", "extra"]])("rejects %j even when help is present", async (...argv) => {
+    const { fetcher, calls } = answering(200, manifest("1.2.3"));
+    const c = capture();
+    expect(await runCheckUpdate(argv, pkg, c.io, { fetcher })).toBe(2);
+    expect(c.err.join("")).toContain("check-update does not accept");
+    expect(calls).toHaveLength(0);
+  });
+
   it.each([["--bogus"], ["extra"], ["--json=1"]])("rejects %s with exit 2 and no request", async (arg) => {
     const { fetcher, calls } = answering(200, manifest("1.2.3"));
     const c = capture();

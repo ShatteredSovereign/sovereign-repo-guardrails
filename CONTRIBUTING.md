@@ -21,7 +21,8 @@ Ubuntu and Windows are the required CI platforms: a pull request can merge only 
 | --- | --- |
 | `src/index.ts` | The public entry point for library use. |
 | `src/bin.ts` | The executable: wires `run` to the process. No logic; excluded from coverage. |
-| `src/cli.ts` | Argument parsing, output formatting and exit codes. `run(argv, io, dependencies)` never touches the process directly. |
+| `src/runner.ts`, `src/cliParse.ts` | Argument parsing, output formatting and exit codes. `run(argv, io, dependencies)` never touches the process directly. Unknown flags, missing values, and trailing help/version arguments exit 2. |
+| `src/paths.ts`, `src/jsonSafe.ts`, `src/boundedRead.ts` | Hostile-path rejection, fail-closed JSON parsing, and bounded regular-file reads. |
 | `src/checkUpdate.ts` | The `check-update` command: semantic version comparison and one registry request through an injectable fetcher. `bin.ts` hands `check-update` to it before `run`. The only module that calls `fetch`; a test checks that. |
 | `src/feedback.ts` | Redaction, report building and the pre-filled issue link. Pure; no network. Its field ids must match `.github/ISSUE_TEMPLATE/*.yml` (a test checks this). |
 | `src/feedbackCli.ts`, `src/feedbackSystem.ts` | The `feedback` command: flags and questions, then browser, `gh` and terminal glue. `bin.ts` hands `feedback` to it before `run`. |

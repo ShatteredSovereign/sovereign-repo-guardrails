@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import type { Dirent } from "node:fs";
 import path from "node:path";
+import { assertSafeRelativePath } from "./paths.js";
 
 /** Directory names that are never searched. */
 const DEFAULT_SKIP_DIRS: ReadonlySet<string> = new Set([
@@ -132,6 +133,7 @@ function uniqueNulPaths(stdout: string): string[] {
   const files: string[] = [];
   for (const entry of stdout.split("\0")) {
     if (entry === "" || seen.has(entry)) continue;
+    assertSafeRelativePath(entry, "git listing");
     seen.add(entry);
     files.push(entry);
   }

@@ -8,6 +8,7 @@
  */
 import path from "node:path";
 import { gitTrackedFiles, listFiles } from "../files.js";
+import { assertSafeRelativePath } from "../paths.js";
 import { stagedFiles } from "../gitIndex.js";
 import { DEFAULT_ENTROPY_THRESHOLD, hasHighEntropySecret, validateEntropyThreshold } from "./entropy.js";
 import { DEFAULT_MAX_COMMITS, listHistoryCommits, readCommitDiff, readDiffRange, validateGitRef, validateMaxCommits } from "./gitScan.js";
@@ -168,8 +169,10 @@ function* candidates(root, options, maxBytes) {
         return;
     }
     const files = (options.all === true ? null : gitTrackedFiles(root)) ?? listFiles(root, root, { includeSpecial: true });
-    for (const file of files)
+    for (const file of files) {
+        assertSafeRelativePath(file, "scan path");
         yield { file, outcome: readScannable(path.join(root, file), maxBytes) };
+    }
 }
 function activeScanModes(options) {
     const modes = [];
@@ -235,6 +238,7 @@ function scanDiffHunk(entry, startLine, text, textOptions) {
     }));
 }
 function scanSingleDiffEntry(entry, acc, maxBytes, textOptions) {
+    assertSafeRelativePath(entry.file, "diff path");
     if (entry.binary) {
         acc.skippedByReason.binary += 1;
         return;

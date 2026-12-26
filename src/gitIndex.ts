@@ -8,6 +8,7 @@
  */
 
 import { spawnSync } from "node:child_process";
+import { assertSafeRelativePath } from "./paths.js";
 import type { SkipReason } from "./secrets/read.js";
 
 /** One staged file: its bytes, or why they were not read. */
@@ -46,7 +47,9 @@ function stagedEntries(root: string): StagedEntry[] {
   const entries: StagedEntry[] = [];
   for (let index = 0; index + 1 < fields.length; index += 2) {
     const [, mode = "", , sha = ""] = (fields[index] as string).slice(1).split(" ");
-    entries.push({ path: fields[index + 1] as string, mode, sha });
+    const stagedPath = fields[index + 1] as string;
+    assertSafeRelativePath(stagedPath, "staged path");
+    entries.push({ path: stagedPath, mode, sha });
   }
   return entries;
 }
