@@ -268,7 +268,7 @@ describe("baseline files", () => {
   });
 
   it("rethrows other read errors", () => {
-    expect(() => readBaseline(makeProject({}))).toThrow(/EISDIR/);
+    expect(() => readBaseline(makeProject({}))).toThrow(/Not a regular file|EISDIR/);
   });
 
   it.each([

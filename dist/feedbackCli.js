@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 import { parseArgs } from "node:util";
+import { cleanParseError } from "./cliParse.js";
 import { buildFeedbackReport, detectContext, feedbackUrl } from "./feedback.js";
 import { STAR_LINKS_FEEDBACK, STAR_LINKS_HELP } from "./starLinks.js";
 /** Exit code: the command did what was asked. */
@@ -226,7 +227,7 @@ export async function runFeedback(argv, io, runtime, command = runtime.pkg.name)
         flags = parseArgs({ args: [...argv], options: OPTIONS, allowPositionals: false }).values;
     }
     catch (error) {
-        io.err(error.message + "\n\n" + feedbackUsage(command));
+        io.err(cleanParseError(error.message) + "\n\n" + feedbackUsage(command));
         return FEEDBACK_USAGE_ERROR;
     }
     if (flags.help === true) {

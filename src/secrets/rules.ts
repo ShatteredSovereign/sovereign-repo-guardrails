@@ -6,7 +6,8 @@
  * @packageDocumentation
  */
 
-import { closeSync, fstatSync, openSync, readSync } from "node:fs";
+import { readBoundedUtf8 } from "../boundedRead.js";
+import { parseJsonSafe } from "../jsonSafe.js";
 import { parseRulesToml } from "./toml.js";
 
 /** Compiled allowlist for global or per-rule filtering. */
@@ -178,7 +179,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 function parseJsonValue(text: string): unknown {
   try {
-    return JSON.parse(text);
+    return parseJsonSafe(text, "JSON rules file");
   } catch (error) {
     throw new Error(`Invalid JSON rules file: ${(error as Error).message}`, { cause: error });
   }
@@ -232,17 +233,17 @@ export function parseRulesContent(text: string, filePath = ""): CompiledRuleset 
  * @throws {Error} When the file cannot be read or contains invalid/unsafe rules.
  */
 export function loadRulesFile(filePath: string): CompiledRuleset {
-  const fd = openSync(filePath, "r");
   try {
-    const stat = fstatSync(fd);
-    if (!stat.isFile()) throw new Error(`Custom rules path is not a regular file: ${filePath}`);
-    const size = stat.size;
-    if (size > MAX_RULES_BYTES) throw new Error(`Custom rules file exceeds ${String(MAX_RULES_BYTES)} bytes: ${filePath}`);
-    const buf = Buffer.alloc(size);
-    const bytesRead = readSync(fd, buf, 0, size, 0);
-    return parseRulesContent(buf.subarray(0, bytesRead).toString("utf8"), filePath);
-  } finally {
-    closeSync(fd);
+    return parseRulesContent(readBoundedUtf8(filePath, MAX_RULES_BYTES), filePath);
+  } catch (error) {
+    const message = (error as Error).message;
+    if (message.startsWith("Not a regular file:")) {
+      throw new Error(`Custom rules path is not a regular file: ${filePath}`, { cause: error });
+    }
+    if (message.startsWith("File exceeds ")) {
+      throw new Error(`Custom rules file exceeds ${String(MAX_RULES_BYTES)} bytes: ${filePath}`, { cause: error });
+    }
+    throw error;
   }
 }
 

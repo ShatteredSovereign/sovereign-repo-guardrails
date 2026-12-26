@@ -2,6 +2,27 @@
 
 All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- Built-binary CLI regression tests that spawn `dist/bin.js` through `process.execPath`, covering `--help`, `-h`, `help`, `--version`, `-v`, every subcommand, unknown flags, missing flag values, and trailing arguments.
+- Hostile-input regression tests for truncated and schema-invalid JSON, prototype-pollution keys, deeply nested payloads, NUL bytes, encoded traversal, mixed-separator `..`, symlink escapes and loops, and corrupt, zero-byte, binary, invalid-UTF-8, and oversized files.
+
+### Changed
+
+- Help and version handling now fails closed: unknown flags are rejected even when `--help` is present, and trailing positionals after `help` / `--help` exit 2 with a stderr error and no stack trace.
+- Config, baseline, rules, tsconfig, and source reads are bounded; invalid UTF-8 is rejected or skipped as binary instead of being decoded with replacement characters.
+- `tsconfig.json` files and `extends` targets that resolve outside the repository root now fail closed instead of being ignored.
+
+### Fixed
+
+- `check-update --help --bogus` and `update --help --nope` no longer print help and exit 0; unknown flags are checked before help short-circuits.
+- `--version --nope` and `-v` with extra arguments exit 2 with a clean stderr message.
+- Directory walks and git listings reject NUL bytes, encoded `..`, and mixed-separator traversal before a path is joined to the scan root.
+- Ancestor OS symlinks such as macOS `/var` -> `/private/var` remain allowed through `realpath` containment; symlinks inside the repository root that escape are rejected.
+- Failure-mode hardening from the previous unreleased fix: `O_NOFOLLOW` reads, NaN/infinite size caps, and atomic baseline writes.
+
 ## [0.5.0] - 2026-12-24
 
 ### Added

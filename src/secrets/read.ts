@@ -55,8 +55,12 @@ export function decodeText(content: Buffer): string | null {
   if (first === 0xff && second === 0xfe) return decodeUtf16(content, false);
   if (first === 0xfe && second === 0xff) return decodeUtf16(content, true);
   if (content.subarray(0, SNIFF_BYTES).includes(0)) return null;
-  const text = content.toString("utf8");
-  return text.startsWith("\uFEFF") ? text.slice(1) : text;
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(content);
+    return text.startsWith("\uFEFF") ? text.slice(1) : text;
+  } catch {
+    return null; // intentional-fallback: invalid UTF-8 is not text and is skipped as binary.
+  }
 }
 
 /** The text of a file's bytes, or `binary`. */

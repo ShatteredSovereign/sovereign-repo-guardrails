@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 import { readFileSync } from "node:fs";
+import { unexpectedVersionArgs, versionOnly } from "./cliParse.js";
 import { handleUpdateCommand } from "./updateCommand.js";
 import { buildAgeHintLine, TOOL_RELEASE_DATE } from "./updateNotice.js";
 import { run } from "./runner.js";
@@ -30,9 +31,13 @@ if (args[0] === "check-update" || args[0] === "update") {
 else if (args[0] === "feedback") {
     process.exitCode = await feedbackMain(args.slice(1), { pkg, command: "npx " + pkg.name }, realProcess());
 }
-else if (args.length === 1 && (args[0] === "--version" || args[0] === "-v")) {
+else if (versionOnly(args)) {
     // Only the version number, on stdout, with exit 0, like most command-line tools.
     process.stdout.write(pkg.version + "\n");
+}
+else if (unexpectedVersionArgs(args)) {
+    process.stderr.write("Unexpected argument with --version.\n");
+    process.exitCode = 2;
 }
 else {
     process.exitCode = run(args, {

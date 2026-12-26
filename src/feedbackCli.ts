@@ -7,6 +7,7 @@
  */
 
 import { parseArgs } from "node:util";
+import { cleanParseError } from "./cliParse.js";
 import { buildFeedbackReport, detectContext, feedbackUrl } from "./feedback.js";
 import type { FeedbackContext, FeedbackInput, FeedbackKind, FeedbackLink, FeedbackReport } from "./feedback.js";
 import { STAR_LINKS_FEEDBACK, STAR_LINKS_HELP } from "./starLinks.js";
@@ -284,7 +285,7 @@ export async function runFeedback(argv: readonly string[], io: FeedbackIo, runti
   try {
     flags = parseArgs({ args: [...argv], options: OPTIONS, allowPositionals: false }).values;
   } catch (error) {
-    io.err((error as Error).message + "\n\n" + feedbackUsage(command));
+    io.err(cleanParseError((error as Error).message) + "\n\n" + feedbackUsage(command));
     return FEEDBACK_USAGE_ERROR;
   }
   if (flags.help === true) {

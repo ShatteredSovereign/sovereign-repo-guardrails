@@ -88,12 +88,12 @@ describe("parseJsonc and loadTsconfigPaths", () => {
     writeFileSync(path.join(emptyDir, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true } }));
     expect(loadTsconfigPaths(emptyDir)).toBeUndefined();
 
-    // Symlink escaping root is ignored
+    // Symlink escaping root fails closed
     const outside = makeDir();
     writeFileSync(path.join(outside, "ext.json"), JSON.stringify({ compilerOptions: { baseUrl: "." } }));
     const linkDir = makeDir();
     symlinkSync(path.join(outside, "ext.json"), path.join(linkDir, "tsconfig.json"));
-    expect(loadTsconfigPaths(linkDir)).toBeUndefined();
+    expect(() => loadTsconfigPaths(linkDir)).toThrow(/outside the root/);
   });
 });
 
@@ -202,7 +202,14 @@ describe("additional tsconfig and CommonJS edge cases", () => {
         },
       }),
     );
-    const pathsOnly = loadTsconfigPaths(dir);
+    expect(() => loadTsconfigPaths(dir)).toThrow(/outside the root/);
+
+    const pathsOnlyDir = makeDir();
+    writeFileSync(
+      path.join(pathsOnlyDir, "tsconfig.json"),
+      JSON.stringify({ compilerOptions: { paths: { "@a/*": ["src/*"], bad: "not-an-array" } } }),
+    );
+    const pathsOnly = loadTsconfigPaths(pathsOnlyDir);
     expect(pathsOnly?.baseUrl).toBeUndefined();
     expect(pathsOnly?.paths.get("@a/*")).toEqual(["src/*"]);
 

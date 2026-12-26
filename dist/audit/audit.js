@@ -7,6 +7,7 @@
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { listFiles } from "../files.js";
+import { parseJsonSafe } from "../jsonSafe.js";
 /** Severities reported by npm, from least to most severe. */
 export const SEVERITIES = ["info", "low", "moderate", "high", "critical"];
 const DEFAULT_AUDIT_TIMEOUT_MS = 60_000;
@@ -53,7 +54,7 @@ function fixKind(fixAvailable) {
 export function parseAuditOutput(stdout) {
     let report;
     try {
-        report = JSON.parse(stdout);
+        report = parseJsonSafe(stdout, "npm audit output");
     }
     catch {
         return { reason: "npm audit did not print JSON" };
