@@ -8,6 +8,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - Built-binary CLI regression tests that spawn `dist/bin.js` through `process.execPath`, covering `--help`, `-h`, `help`, `--version`, `-v`, every subcommand, unknown flags, missing flag values, and trailing arguments.
 - Hostile-input regression tests for truncated and schema-invalid JSON, prototype-pollution keys, deeply nested payloads, NUL bytes, encoded traversal, mixed-separator `..`, symlink escapes and loops, and corrupt, zero-byte, binary, invalid-UTF-8, and oversized files.
+- Windows path regression tests that accept native `C:\Users\...` roots with `\` separators, compare drive letters case-insensitively, and keep POSIX containment case-sensitive on every host.
 
 ### Changed
 
@@ -21,6 +22,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - `--version --nope` and `-v` with extra arguments exit 2 with a clean stderr message.
 - Directory walks and git listings reject NUL bytes, encoded `..`, and mixed-separator traversal before a path is joined to the scan root.
 - Ancestor OS symlinks such as macOS `/var` -> `/private/var` remain allowed through `realpath` containment; symlinks inside the repository root that escape are rejected.
+- POSIX path containment stays case-sensitive on Windows hosts, so `/repo` and `/Repo` are distinct roots.
+- Native Windows absolute paths such as `C:\Users\name\repo` are accepted by CLI path checks; only `..` segments, encoded traversal, and NUL bytes are rejected.
 - Failure-mode hardening from the previous unreleased fix: `O_NOFOLLOW` reads, NaN/infinite size caps, and atomic baseline writes.
 
 ## [0.5.0] - 2026-12-24

@@ -88,7 +88,7 @@ function foldWin32(value, platform) {
  * @param platform - `process.platform` value; Windows compares drive letters case-insensitively.
  */
 export function isInsideRoot(root, candidate, platform = process.platform) {
-    const api = platform === "win32" ? path.win32 : path;
+    const api = platform === "win32" ? path.win32 : path.posix;
     const rel = api.relative(foldWin32(root, platform), foldWin32(candidate, platform));
     if (rel === "")
         return true;

@@ -36,6 +36,12 @@ describe("cliParse helpers", () => {
       assertSafeRootFlag("ok");
     }).not.toThrow();
     expect(() => {
+      assertSafeRootFlag("C:\\Users\\name\\repo");
+    }).not.toThrow();
+    expect(() => {
+      assertSafeRootFlag("C:/Users/name/repo");
+    }).not.toThrow();
+    expect(() => {
       assertSafeRootFlag("bad\0");
     }).toThrow(/not a safe path/);
   });

@@ -59,6 +59,33 @@ describe("hostile path handling", () => {
     }).not.toThrow();
   });
 
+  it("accepts native Windows paths with backslash separators", () => {
+    expect(isUnsafeRelativePath("src\\index.ts")).toBe(false);
+    expect(isUnsafeRelativePath("src\\lib\\index.ts")).toBe(false);
+    expect(isUnsafeRelativePath("src\\lib/index.ts")).toBe(false);
+    expect(isUnsafeRelativePath("C:\\Users\\name\\repo\\src\\index.ts")).toBe(false);
+    expect(() => {
+      assertSafeRelativePath("src\\index.ts", "scan path");
+    }).not.toThrow();
+    expect(() => {
+      assertSafeCliPath("C:\\Users\\name\\repo", "--root");
+    }).not.toThrow();
+    expect(() => {
+      assertSafeCliPath("C:\\Users\\name\\repo\\src", "--src");
+    }).not.toThrow();
+    expect(() => {
+      assertSafeCliPath("C:/Users/name/repo", "--root");
+    }).not.toThrow();
+  });
+
+  it("rejects Windows and mixed-separator traversal without rejecting ordinary backslashes", () => {
+    expect(isUnsafeRelativePath("src\\..\\secret.ts")).toBe(true);
+    expect(isUnsafeRelativePath("src/..\\secret.ts")).toBe(true);
+    expect(isUnsafeRelativePath("src\\../secret.ts")).toBe(true);
+    expect(isUnsafeRelativePath("C:\\Users\\name\\..\\Windows")).toBe(true);
+    expect(isUnsafeRelativePath("C:\\Users\\name\\repo\\%2e%2e\\secret.ts")).toBe(true);
+  });
+
   it("rejects NUL and encoded traversal in CLI path flags", () => {
     expect(() => {
       assertSafeCliPath("repo\0", "--root");
@@ -76,7 +103,10 @@ describe("hostile path handling", () => {
 
   it("treats Windows drive letters as the same root regardless of case", () => {
     expect(isInsideRoot("C:\\Repo", "c:\\repo\\src", "win32")).toBe(true);
+    expect(isInsideRoot("C:\\Users\\name\\repo", "c:\\Users\\name\\repo\\src\\index.ts", "win32")).toBe(true);
+    expect(isInsideRoot("C:/Users/name/repo", "C:\\Users\\name\\repo\\src", "win32")).toBe(true);
     expect(isInsideRoot("C:\\Repo", "D:\\other", "win32")).toBe(false);
+    expect(isInsideRoot("C:\\Users\\name\\repo", "C:\\Users\\other\\repo", "win32")).toBe(false);
     expect(isInsideRoot("C:\\Repo", "C:\\Repo\\..\\Windows", "win32")).toBe(false);
   });
 
@@ -85,6 +115,16 @@ describe("hostile path handling", () => {
     expect(isInsideRoot("/repo", "/Repo/src", "linux")).toBe(false);
     expect(isInsideRoot("/repo", "/other", "linux")).toBe(false);
     expect(isInsideRoot("/repo", "/repo", "linux")).toBe(true);
+    expect(isInsideRoot("/repo", "/Repo/src", "darwin")).toBe(false);
+  });
+
+  it("contains a realpath temp file inside its canonical project root", () => {
+    const root = makeProject({ "src/ok.ts": "export {};\n" });
+    const realRoot = realpathSync(root);
+    const realFile = realpathSync(path.join(root, "src", "ok.ts"));
+    expect(containedInTemp(root)).toBe(true);
+    expect(isInsideRoot(realRoot, realFile)).toBe(true);
+    expect(isInsideRoot(realRoot, realpathSync(tmpdir()))).toBe(false);
   });
 });
 
